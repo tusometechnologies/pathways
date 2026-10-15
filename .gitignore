@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-*/
+*.log
+.env
+.env.*
+!.env.example
+# Edge Function deploy copy of the core package (npm run functions:prepare)
+apps/pathways-web/supabase/functions/_shared/core/

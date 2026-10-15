@@ -1,0 +1,15 @@
+{
+  "name": "tusome-pathways",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run dev -w @tusome/pathways-web",
+    "build": "npm run build -w @tusome/pathways-web",
+    "test:db": "sh scripts/test-db.sh"
+  }
+}

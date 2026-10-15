@@ -1,0 +1,28 @@
+{
+  "name": "@tusome/pathways-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "functions:prepare": "rm -rf supabase/functions/_shared/core && cp -r ../../packages/pathways-core/src supabase/functions/_shared/core"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.117.3",
+    "@tusome/pathways-core": "*",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "@types/react-dom": "~19.2.2",
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "~5.8.3",
+    "vite": "^7.3.6",
+    "vitest": "^3.2.4"
+  }
+}
