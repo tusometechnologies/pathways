@@ -123,6 +123,12 @@ export default function App() {
   useEffect(() => {
     (async () => {
       const backend = await loadBackend();
+      // Staff invitation or password-reset link: let the client read the
+      // sign-in tokens from the link first, then open the welcome page.
+      if (new URLSearchParams(location.search).has("staff-invite")) {
+        await backend.staffAcceptInvite().catch(() => false);
+        history.replaceState(null, "", `${location.pathname}#/staff/welcome`);
+      }
       setBoot({ backend, config: await backend.getPublicConfig() });
     })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);

@@ -19,6 +19,7 @@ TUSOME Technologies, confidential. Built from the internal build prompt v0.1 (15
 | P-D11 | 2026-10-15 | **File numbers `SA-YYYY-NNN` continue past 999** (SA-2026-1000) rather than wrapping. Numbers are issued in the database only on a confirmed payment. | Avoids duplicates and gaps from failed payments. | Implemented |
 | P-D12 | 2026-10-15 | **Staff need password + authenticator app (TOTP)**; every staff access rule in the database also requires a 2-factor session (`aal2`). | Section 8. | Implemented |
 | P-D13 | 2026-10-15 | **Accessible colours:** brand purple `#935DFB` and blue `#1CA8FF` are used as gradient accents; text and buttons use a darker purple `#6236D6`. | `#935DFB` on white is below the WCAG AA 4.5:1 ratio for normal text. | Confirm with brand owner |
+| P-D14 | 2026-10-15 | **Admins manage staff in the dashboard** (invite, change role, deactivate/reactivate, resend). Only Admins, not the DRI. At least one active Admin always; no one changes their own role or deactivates themselves. Staff are deactivated, never deleted. | Requested by management; keeps access changes auditable and prevents lock-out. | Implemented; tested live on a local stack |
 
 ## Open items before launch
 
@@ -33,7 +34,7 @@ TUSOME Technologies, confidential. Built from the internal build prompt v0.1 (15
 | P-O5 | **Regulated professions and registration notices** per profession [VERIFY with the councils, e.g. medical, nursing, pharmacy, engineering, architecture, legal]. | Counselling lead | Staff → Professions; Content → regulated notice |
 | P-O6 | **Kiswahili review** of all interface strings and default content (drafted by engineering). | Content team | `src/i18n/sw.ts`, Content page |
 | P-O7 | **Catalogue**: universities and programmes, each verified with fee source and check date; recognition checks (e.g. TCU/NACTVET) with date and source; exchange rates with source and date [TO FILL]. The catalogue starts empty in production. | Partnerships + counselling | Staff → Catalogue, Matching settings |
-| P-O8 | **WhatsApp Business API and email providers** [TO FILL]. SMS goes through Beem; confirm the sender ID for this service with Beem [VERIFY]. | Management | `notify-dispatch` |
+| P-O8 | **WhatsApp Business API and email providers** [TO FILL]. Email is also needed for staff invitations (Supabase SMTP settings). SMS goes through Beem; confirm the sender ID for this service with Beem [VERIFY]. | Management | `notify-dispatch` |
 | P-O9 | **Domain** [TO FILL]: the prompt says a subdomain of `tusome.africa`; staff email uses `tusome.ac.tz`. Confirm which domain TUSOME owns for this service. | Management | Hosting |
 | P-O10 | **Logo** [TO FILL]: upload the official TUSOME logo; a gradient "T" placeholder is used. | Brand | `public/`, top bar |
 | P-O11 | **Live tests**: migrations, storage policies and Edge Functions start on a local Supabase stack (CLI 2.121, Postgres 17), and live matching returns results. Still to do: the full live walkthrough, a hosted staging project, real SMS/OTP, a Lighthouse run on a throttled device, and a real provider's payment sandbox. | Engineering | `apps/pathways-web/test/live-walkthrough.cjs` |

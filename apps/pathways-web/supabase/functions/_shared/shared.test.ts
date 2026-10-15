@@ -34,3 +34,15 @@ describe("SMS", () => {
     expect(renderTemplate("File {file_number}. {missing} Receipt {receipt}", { file_number: "SA-2026-001", receipt: "R1" })).toBe("File SA-2026-001. Receipt R1");
   });
 });
+
+import { normaliseInvite } from "./staff.ts";
+describe("staff invitations", () => {
+  it("normalises and validates", () => {
+    expect(normaliseInvite({ email: " Asha@Tusome.ac.tz ", fullName: " Asha M ", role: "counsellor" }).value).toEqual({
+      email: "asha@tusome.ac.tz", fullName: "Asha M", role: "counsellor", phone: null,
+    });
+    expect(normaliseInvite({ email: "bad", fullName: "A B", role: "admin" }).error).toMatch(/email/);
+    expect(normaliseInvite({ email: "a@b.co", fullName: "A B", role: "owner" }).error).toMatch(/role/);
+    expect(normaliseInvite({ email: "a@b.co", fullName: "A", role: "dri" }).error).toMatch(/name/);
+  });
+});

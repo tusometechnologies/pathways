@@ -321,6 +321,37 @@ export const liveBackend: Backend = {
   async staffSignOut() {
     await supabase.auth.signOut();
   },
+  async staffOverview() {
+    return (must(await supabase.rpc("staff_overview")) as Row[]).map((s) => ({
+      id: s.user_id, role: s.role, name: s.full_name, phone: s.phone, email: s.email, active: s.active, createdAt: s.created_at,
+      lastSignInAt: s.last_sign_in_at, mfaEnrolled: s.mfa_enrolled, openFiles: s.open_files,
+    }));
+  },
+  async inviteStaff(i) {
+    const r = await fn<{ userId?: string; error?: string }>("staff-admin", { action: "invite", ...i });
+    if (!r.userId) throw new Error(r.error ?? "Could not send the invitation.");
+  },
+  async updateStaff(id, p) {
+    const row: Row = {};
+    if (p.role !== undefined) row.role = p.role;
+    if (p.name !== undefined) row.full_name = p.name;
+    if (p.phone !== undefined) row.phone = p.phone;
+    if (p.active !== undefined) row.active = p.active;
+    must(await supabase.from("staff").update(row).eq("user_id", id));
+  },
+  async resendInvite(id) {
+    const r = await fn<{ ok?: boolean; error?: string }>("staff-admin", { action: "resend", userId: id });
+    if (!r.ok) throw new Error(r.error ?? "Could not resend the invitation.");
+  },
+  async staffAcceptInvite() {
+    // supabase-js reads the tokens from the link when the client starts.
+    const { data } = await supabase.auth.getSession();
+    return !!data.session && !data.session.user.is_anonymous;
+  },
+  async staffSetPassword(password) {
+    must(await supabase.auth.updateUser({ password }));
+    await supabase.auth.signOut();
+  },
   async listStaff() {
     return (must(await supabase.from("staff").select("*").eq("active", true)) as Row[]).map((s) => ({ id: s.user_id, role: s.role, name: s.full_name, phone: s.phone, email: s.email }));
   },

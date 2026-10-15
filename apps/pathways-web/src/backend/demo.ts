@@ -49,7 +49,7 @@ interface State {
   linked?: boolean;
   staffId: string | null;
   staffMfa: boolean;
-  staff: StaffUser[];
+  staff: (StaffUser & { active?: boolean; createdAt?: string; lastSignInAt?: string | null; invited?: boolean })[];
   requests: StudentRequest[];
   personal: Record<string, OfferInfo>;
   consents: Record<string, ConsentEvent[]>;
@@ -198,7 +198,8 @@ const req = (id: string) => {
 };
 const alert = (kind: string, requestId: string | null, message: string) =>
   state.alerts.unshift({ id: uid(), kind, requestId, message, createdAt: now(), resolvedAt: null });
-const staffMe = () => (state.staffId && state.staffMfa ? state.staff.find((s) => s.id === state.staffId) ?? null : null);
+const staffMe = () =>
+  state.staffId && state.staffMfa ? state.staff.find((s) => s.id === state.staffId && s.active !== false) ?? null : null;
 const requireStaff = (...roles: StaffUser["role"][]) => {
   const me = staffMe();
   if (!me || (roles.length && !roles.includes(me.role))) throw new Error("Not allowed");
@@ -478,7 +479,11 @@ export const demoBackend: Backend = {
   },
   async staffSignIn(email) {
     await wait(200);
-    const s = state.staff.find((x) => x.email === email.trim().toLowerCase());
+    const s = state.staff.find((x) => x.email === email.trim().toLowerCase() && x.active !== false);
+    if (s) {
+      s.lastSignInAt = now();
+      s.invited = false;
+    }
     if (!s) throw new Error("Unknown demo account. Use admin@demo, dri@demo, asha@demo, baraka@demo or finance@demo.");
     state.staffId = s.id;
     state.staffMfa = false;
@@ -498,8 +503,45 @@ export const demoBackend: Backend = {
   },
   async listStaff() {
     requireStaff();
-    return state.staff;
+    return state.staff.filter((s) => s.active !== false);
   },
+  async staffOverview() {
+    requireStaff("admin");
+    return state.staff.map((s) => ({
+      ...s, active: s.active !== false, createdAt: s.createdAt ?? daysAgo(30), lastSignInAt: s.invited ? null : s.lastSignInAt ?? daysAgo(1),
+      mfaEnrolled: !s.invited,
+      openFiles: state.requests.filter((r) => r.assignedCounsellor === s.id && !["arrived", "closed"].includes(r.stage)).length,
+    }));
+  },
+  async inviteStaff(i) {
+    requireStaff("admin");
+    const email = i.email.trim().toLowerCase();
+    const existing = state.staff.find((s) => s.email === email);
+    if (existing?.active !== false && existing) throw new Error("This person is already an active staff member.");
+    if (existing) Object.assign(existing, { role: i.role, name: i.fullName, phone: i.phone ?? null, active: true });
+    else state.staff.push({ id: uid(), role: i.role, name: i.fullName, phone: i.phone ?? null, email, active: true, createdAt: now(), invited: true });
+    save();
+  },
+  async updateStaff(id, p) {
+    requireStaff("admin");
+    const s = state.staff.find((x) => x.id === id);
+    if (!s) throw new Error("Staff member not found.");
+    const losesAdmin = s.role === "admin" && s.active !== false && ((p.role && p.role !== "admin") || p.active === false);
+    if (losesAdmin && !state.staff.some((x) => x.id !== id && x.role === "admin" && x.active !== false))
+      throw new Error("There must be at least one active Admin");
+    if (p.role !== undefined) s.role = p.role;
+    if (p.name !== undefined) s.name = p.name;
+    if (p.phone !== undefined) s.phone = p.phone;
+    if (p.active !== undefined) s.active = p.active;
+    save();
+  },
+  async resendInvite() {
+    requireStaff("admin");
+  },
+  async staffAcceptInvite() {
+    return false;
+  },
+  async staffSetPassword() {},
   async inbox() {
     requireStaff("admin", "dri", "counsellor");
     const names = new Map(state.programmes.map((p) => [p.id, p.name]));

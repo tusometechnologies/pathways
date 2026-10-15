@@ -263,4 +263,28 @@ select pg_temp.expect((select count(*) from public.open_slots) = 0, 'booked time
 select pg_temp.reset();
 select pg_temp.expect(public.queue_consultation_reminders() = 1 and public.queue_consultation_reminders() = 0, 'one reminder per consultation, about a day before');
 
+-- ---------------------------------------------------------------- staff management
+select pg_temp.act('00000000-0000-0000-0000-0000000000ad', 'aal2');
+select pg_temp.expect((select count(*) from public.staff_overview()) = 4, 'Admin sees all staff in the overview');
+select pg_temp.expect((select open_files from public.staff_overview() where user_id = '00000000-0000-0000-0000-0000000000c1') = 1,
+  'the overview counts open files assigned to each counsellor');
+select pg_temp.expect(pg_temp.fails($$update public.staff set role = 'dri' where user_id = '00000000-0000-0000-0000-0000000000ad'$$),
+  'the last active Admin cannot be demoted');
+select pg_temp.expect(pg_temp.fails($$update public.staff set active = false where user_id = '00000000-0000-0000-0000-0000000000ad'$$),
+  'the last active Admin cannot be deactivated');
+update public.staff set role = 'counsellor' where user_id = '00000000-0000-0000-0000-0000000000f1';
+select pg_temp.expect((select role from public.staff where user_id = '00000000-0000-0000-0000-0000000000f1') = 'counsellor', 'Admin can change a role');
+update public.staff set role = 'finance' where user_id = '00000000-0000-0000-0000-0000000000f1';
+update public.staff set active = false where user_id = '00000000-0000-0000-0000-0000000000c2';
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000c2', 'aal2');
+select pg_temp.expect(not public.is_staff(), 'a deactivated staff member loses access at once');
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000c1', 'aal2');
+select pg_temp.expect((select count(*) from public.staff_overview()) = 0, 'only Admins get the staff overview');
+select pg_temp.expect(pg_temp.fails($$update public.staff set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000c1'$$)
+  or (select role from public.staff where user_id = '00000000-0000-0000-0000-0000000000c1') = 'counsellor',
+  'a counsellor cannot make themselves Admin');
+select pg_temp.reset();
+
 select 'all access checks passed' as result;

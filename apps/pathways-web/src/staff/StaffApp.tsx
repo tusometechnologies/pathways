@@ -13,6 +13,7 @@ const Catalogue = lazy(() => import("./Catalogue.tsx"));
 const Admin = lazy(() => import("./Admin.tsx"));
 const Finance = lazy(() => import("./Finance.tsx"));
 const Analytics = lazy(() => import("./Analytics.tsx"));
+const StaffAdmin = lazy(() => import("./StaffAdmin.tsx"));
 
 const StaffCtx = createContext<{ me: StaffUser; staff: StaffUser[] } | null>(null);
 export const useStaff = () => useContext(StaffCtx)!;
@@ -27,7 +28,60 @@ const NAV: { path: string; label: string; roles: StaffRole[] }[] = [
   { path: "/staff/content", label: "Content", roles: ["admin", "dri"] },
   { path: "/staff/payments", label: "Payments", roles: ["admin", "dri", "finance"] },
   { path: "/staff/analytics", label: "Analytics", roles: ["admin", "dri", "counsellor", "finance"] },
+  { path: "/staff/team", label: "Staff", roles: ["admin"] },
 ];
+
+/** First visit from an invitation or password-reset email: choose a password. */
+function Welcome() {
+  const { backend } = useApp();
+  const [ok, setOk] = useState<boolean | null>(null);
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    backend.staffAcceptInvite().then(setOk).catch(() => setOk(false));
+  }, [backend]);
+  const strong = pw.length >= 10 && /[A-Za-z]/.test(pw) && /\d/.test(pw);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await backend.staffSetPassword(pw);
+      setDone(true);
+    } catch (err) {
+      setError(err);
+    }
+  };
+  if (ok === null) return <Loading />;
+  return (
+    <main className="main">
+      <h1>Welcome to TUSOME Pathways</h1>
+      {done ? (
+        <div className="card">
+          <p>Your password is set. Sign in now; you will then set up an authenticator app (for example Google Authenticator) for 2-factor sign-in.</p>
+          <a className="btn primary" href="#/staff">
+            Sign in
+          </a>
+        </div>
+      ) : !ok ? (
+        <p>This link has expired or was already used. Ask an Admin to resend your invitation.</p>
+      ) : (
+        <form className="card" onSubmit={save}>
+          <Field label="Choose a password" hint="At least 10 characters, with letters and numbers.">
+            <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          </Field>
+          <Field label="Repeat the password" error={pw2 && pw2 !== pw ? "The passwords do not match." : null}>
+            <input className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+          </Field>
+          <ErrorText error={error} />
+          <button className="btn primary" disabled={!strong || pw !== pw2}>
+            Set password
+          </button>
+        </form>
+      )}
+    </main>
+  );
+}
 
 function Login({ onDone }: { onDone: (u: StaffUser) => void }) {
   const { backend } = useApp();
@@ -112,6 +166,7 @@ export default function StaffApp({ path }: { path: string }) {
     if (me) backend.listStaff().then(setStaff).catch(() => undefined);
   }, [backend, me]);
 
+  if (path === "/staff/welcome") return <Welcome />;
   if (me === undefined) return <Loading />;
   if (!me) return <Login onDone={setMe} />;
 
@@ -133,6 +188,7 @@ export default function StaffApp({ path }: { path: string }) {
   else if (["professions", "settings", "content", "slots"].includes(section)) content = <Admin page={section as "professions" | "settings" | "content" | "slots"} />;
   else if (section === "payments") content = <Finance />;
   else if (section === "analytics") content = <Analytics />;
+  else if (section === "team") content = <StaffAdmin />;
   else content = <p>Not found.</p>;
 
   return (

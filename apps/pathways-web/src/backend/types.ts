@@ -242,6 +242,22 @@ export interface StaffUser {
   email?: string | null;
 }
 
+export interface StaffMember extends StaffUser {
+  active: boolean;
+  createdAt: string;
+  lastSignInAt: string | null;
+  mfaEnrolled: boolean;
+  /** Open files assigned to this person (not arrived or closed). */
+  openFiles: number;
+}
+
+export interface StaffInvite {
+  email: string;
+  fullName: string;
+  role: StaffRole;
+  phone?: string | null;
+}
+
 export interface InboxRow {
   id: string;
   ref: string;
@@ -348,6 +364,14 @@ export interface Backend {
   staffVerifyMfa(code: string): Promise<StaffUser>;
   staffSignOut(): Promise<void>;
   listStaff(): Promise<StaffUser[]>;
+  /** Admin only: everyone with a staff role, including inactive people. */
+  staffOverview(): Promise<StaffMember[]>;
+  inviteStaff(i: StaffInvite): Promise<void>;
+  updateStaff(id: string, patch: { role?: StaffRole; name?: string; phone?: string | null; active?: boolean }): Promise<void>;
+  resendInvite(id: string): Promise<void>;
+  /** After following an invitation or reset link: true when the link signed the person in. */
+  staffAcceptInvite(): Promise<boolean>;
+  staffSetPassword(password: string): Promise<void>;
   inbox(): Promise<InboxRow[]>;
   staffFile(id: string): Promise<StaffFile>;
   assignCounsellor(id: string, counsellorId: string | null): Promise<void>;

@@ -20,3 +20,5 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role bypassrls; end if;
 end $$;
 grant usage on schema auth, public to authenticated, anon, service_role;
+alter table auth.users add column if not exists last_sign_in_at timestamptz;
+create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid, status text);
