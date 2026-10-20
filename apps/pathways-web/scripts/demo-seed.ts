@@ -1,6 +1,6 @@
-// Writes supabase/seed_demo.sql from src/backend/demoData.ts, so staging and the
+// Writes supabase/dev/seed_demo.sql (local development and testing only) from src/backend/demoData.ts, so staging and the
 // in-browser demo use the same fictional catalogue. Never load it in production.
-// Run: node --experimental-strip-types scripts/demo-seed.ts > supabase/seed_demo.sql
+// Run: node --experimental-strip-types scripts/demo-seed.ts > supabase/dev/seed_demo.sql
 import { DEMO_PROGRAMMES, DEMO_UNIVERSITIES } from "../src/backend/demoData.ts";
 
 const q = (v: unknown): string =>

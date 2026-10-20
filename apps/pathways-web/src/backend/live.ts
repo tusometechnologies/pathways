@@ -155,7 +155,7 @@ const me = async (): Promise<StaffUser | null> => {
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel !== "aal2") return null;
   const { data } = await supabase.from("staff").select("*").eq("user_id", u.user.id).eq("active", true).maybeSingle();
-  return data ? { id: data.user_id, role: data.role, name: data.full_name, phone: data.phone, email: data.email } : null;
+  return data ? { id: data.user_id, role: data.role, name: data.full_name, phone: data.phone, email: data.email, scholarshipEditor: !!data.scholarship_editor } : null;
 };
 
 export const liveBackend: Backend = {
@@ -184,6 +184,7 @@ export const liveBackend: Backend = {
       whatsapp: (import.meta.env.VITE_TUSOME_WHATSAPP as string) || null,
       sandbox: !!s.channels?.payments_sandbox || (import.meta.env.VITE_PAYMENTS_SANDBOX as string) === "1",
       freeConsultation: { enabled: !!s.free_consultation?.enabled, minutes: Number(s.free_consultation?.minutes ?? 30) },
+      paymentsMode: s.payments?.mode === "provider" ? "provider" : "manual",
     };
   },
   async listedProgrammes(ids) {
@@ -268,8 +269,8 @@ export const liveBackend: Backend = {
     if (!r.url) throw new Error(r.error ?? "Could not open document");
     return r.url;
   },
-  async startPayment(id, method, msisdn) {
-    return fn("pay", { requestId: id, method, msisdn });
+  async startPayment(id, method, msisdn, reference) {
+    return fn("pay", { requestId: id, method, msisdn, reference });
   },
   async getPayment(paymentId) {
     const { data } = await supabase.from("payments").select("*").eq("id", paymentId).maybeSingle();
@@ -345,7 +346,7 @@ export const liveBackend: Backend = {
   async staffOverview() {
     return (must(await supabase.rpc("staff_overview")) as Row[]).map((s) => ({
       id: s.user_id, role: s.role, name: s.full_name, phone: s.phone, email: s.email, active: s.active, createdAt: s.created_at,
-      lastSignInAt: s.last_sign_in_at, mfaEnrolled: s.mfa_enrolled, openFiles: s.open_files,
+      lastSignInAt: s.last_sign_in_at, mfaEnrolled: s.mfa_enrolled, openFiles: s.open_files, scholarshipEditor: !!s.scholarship_editor,
     }));
   },
   async inviteStaff(i) {
@@ -358,6 +359,7 @@ export const liveBackend: Backend = {
     if (p.name !== undefined) row.full_name = p.name;
     if (p.phone !== undefined) row.phone = p.phone;
     if (p.active !== undefined) row.active = p.active;
+    if (p.scholarshipEditor !== undefined) row.scholarship_editor = p.scholarshipEditor;
     must(await supabase.from("staff").update(row).eq("user_id", id));
   },
   async resendInvite(id) {
@@ -481,10 +483,16 @@ export const liveBackend: Backend = {
     must(await supabase.from("content").upsert({ key, lang, body }));
   },
   async financePayments() {
-    return (must(await supabase.rpc("finance_payments")) as Row[]).map((p) => ({ id: p.id, fileNumber: p.file_number, ref: p.ref, amount: p.amount, method: p.method, provider: p.provider, providerRef: p.provider_ref, status: p.status, receiptNumber: p.receipt_number, createdAt: p.created_at }));
+    return (must(await supabase.rpc("finance_payments")) as Row[]).map((p) => ({ id: p.id, fileNumber: p.file_number, ref: p.ref, amount: p.amount, method: p.method, provider: p.provider, providerRef: p.provider_ref, msisdn: p.msisdn, status: p.status, failureReason: p.failure_reason, receiptNumber: p.receipt_number, createdAt: p.created_at }));
   },
   async recordRefund(paymentId, note) {
     must(await supabase.rpc("record_refund", { pid: paymentId, note }));
+  },
+  async confirmManualPayment(paymentId) {
+    must(await supabase.rpc("confirm_manual_payment", { pid: paymentId }));
+  },
+  async rejectManualPayment(paymentId, reason) {
+    must(await supabase.rpc("reject_manual_payment", { pid: paymentId, reason }));
   },
   async analyticsRows() {
     return must(await supabase.rpc("analytics_rows")) as AnalyticsRow[];

@@ -102,6 +102,7 @@ function Settings() {
   const [fee, setFee] = useState<{ amount: number; currency: string; validity_months: number | null } | null>(null);
   const [other, setOther] = useState<{ uploads: { max_mb: number }; retention: { abandoned_months: number }; channels: Record<string, boolean>; welfare: string[] } | null>(null);
   const [free, setFree] = useState<{ enabled: boolean; minutes: number }>({ enabled: true, minutes: 30 });
+  const [payMode, setPayMode] = useState<"manual" | "provider">(config.paymentsMode);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -126,6 +127,7 @@ function Settings() {
       await backend.saveSettings("matching", s);
       if (fee) await backend.saveSettings("fee", fee);
       await backend.saveSettings("free_consultation", free);
+      await backend.saveSettings("payments", { mode: payMode });
       if (other) {
         await backend.saveSettings("uploads", other.uploads);
         await backend.saveSettings("retention", other.retention);
@@ -217,6 +219,17 @@ function Settings() {
       </section>
 
       <section className="card">
+        <h2>How students pay</h2>
+        <Field label="Payment mode">
+          <select className="input" value={payMode} onChange={(e) => setPayMode(e.target.value as "manual" | "provider")}>
+            <option value="manual">Manual: student pays TUSOME's mobile-money number and enters the reference; Finance confirms</option>
+            <option value="provider">Payment provider: USSD push and card (only once an aggregator is contracted and configured)</option>
+          </select>
+        </Field>
+        <p className="small muted">In manual mode, put the payment numbers in Content → "Manual payment instructions". Switch to the provider only after the aggregator is set up on the server, or payments will fail.</p>
+      </section>
+
+      <section className="card">
         <h2>Free first consultation</h2>
         <Check checked={free.enabled} onChange={(v) => setFree({ ...free, enabled: v })}>
           Offer one free consultation per phone number, bookable on the public site
@@ -275,6 +288,7 @@ const CONTENT_KEYS = [
   ["services", "Services page"],
   ["contact", "Contact details (footer)"],
   ["free_consultation", "Free consultation description"],
+  ["manual_payment_instructions", "Manual payment instructions"],
   ["scholarships_note", "Scholarships notice"],
   ["tpl.intro_booked", "SMS: free consultation booked"],
   ["callback_consent", "Callback consent text"],

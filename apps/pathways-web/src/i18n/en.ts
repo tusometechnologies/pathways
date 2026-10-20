@@ -442,6 +442,16 @@ export const en = {
   bookDone: "Booked. We will send a confirmation by SMS and contact you before the consultation.",
   bookOnePer: "One free consultation per phone number.",
   timeZoneNote: "Times are East Africa Time (EAT).",
+  payHowTo: "How to pay",
+  payFrom: "Number you paid from",
+  payReference: "Transaction reference",
+  payReferenceHint: "From your confirmation SMS, for example QK7ABC1234",
+  payReferenceInvalid: "Enter the reference exactly as in the SMS (letters and numbers only).",
+  payReferenceUsed: "This reference has already been used. Check the SMS and try again.",
+  paySubmitRef: "Send payment reference",
+  payChecking: "Thank you. Our Finance team is checking your payment, usually within one working day. We will send you an SMS when your file is open.",
+  payRejected: "We could not confirm this payment.",
+  payTryAgain: "Send another reference",
   footerRights: "TUSOME Technologies Limited, Dar es Salaam",
 } as const;
 

@@ -1,5 +1,5 @@
 // End-to-end against a local Supabase stack (`supabase start`, migrations and
-// supabase/seed_demo.sql loaded) and a live-mode build served on :5182:
+// supabase/dev/seed_demo.sql loaded) and a live-mode build served on :5182:
 //   VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=<anon> VITE_PAYMENTS_SANDBOX=1 npx vite build --outDir dist-live
 //   npx vite preview --outDir dist-live --port 5182 --strictPort
 //   SERVICE_KEY=<service role key> node test/live-walkthrough.cjs /tmp/live-shots
@@ -42,6 +42,8 @@ let failPage = null;
     user = list.users.find((u) => u.email === email);
   }
   await admin("/rest/v1/staff", { user_id: user.id, role: "dri", full_name: "Test DRI" });
+  // This walkthrough exercises the sandbox provider; production starts in manual mode (P-D20).
+  await admin("/rest/v1/settings", { key: "payments", value: { mode: "provider" } });
 
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, locale: "en-GB" });

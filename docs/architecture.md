@@ -11,7 +11,7 @@ Decisions and open items: [decisions.md](decisions.md).
 | `packages/pathways-core` | Matching engine, eligibility, cost, readiness (incl. under-18 rule), CSV import/export, anonymised analytics and register export. Pure TypeScript, unit-tested; used by the web app and the Edge Functions. |
 | `apps/pathways-web/src` | React + TypeScript (Vite) PWA. `student/` = Screens 0–7, `staff/` = dashboard, `backend/` = demo and live (Supabase) implementations of one interface. |
 | `apps/pathways-web/supabase/migrations` | Schema with row-level security, seed (settings, content, professions; no catalogue), storage bucket. |
-| `apps/pathways-web/supabase/tests` | Access-rule tests on plain Postgres (100 checks; `npm run test:db`). |
+| `apps/pathways-web/supabase/tests` | Access-rule tests on plain Postgres (114 checks; `npm run test:db`). |
 | `apps/pathways-web/supabase/functions` | `match`, `pay`, `payment-webhook`, `doc-url`, `notify-dispatch`, `staff-admin` (invitations). |
 
 ## How the rules are enforced
@@ -38,7 +38,7 @@ Demo staff sign-in: `#/staff`, e.g. `dri@demo`, any password, code `123456`. Dem
 
 Tests: `npm test` (core and app), `npm run test:db` (database), the demo phone walkthrough `apps/pathways-web/test/walkthrough.cjs` and the live walkthrough against a local Supabase stack `apps/pathways-web/test/live-walkthrough.cjs`.
 
-Live walkthroughs: `test/live-walkthrough.cjs` (student journey) and `test/live-staff.cjs` (invite → email → password → 2-factor → deactivate). Local Supabase: `cd apps/pathways-web && npx supabase start`, then load `supabase/seed_demo.sql` (DEMO catalogue, never in production). The test phone numbers 255712345670–2 receive code 123456 locally (`supabase/config.toml`).
+Live walkthroughs: `test/live-walkthrough.cjs` (student journey) and `test/live-staff.cjs` (invite → email → password → 2-factor → deactivate). Local Supabase: `cd apps/pathways-web && npx supabase start`, then load `supabase/dev/seed_demo.sql` (DEMO catalogue, never in production). The test phone numbers 255712345670–2 receive code 123456 locally (`supabase/config.toml`).
 
 ## Go live (staging first)
 

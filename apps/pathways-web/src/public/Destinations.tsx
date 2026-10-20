@@ -71,7 +71,7 @@ export default function Destinations({ country }: { country?: string }) {
             {t("destSee", { country: name })}
           </button>
         </section>
-        {c(`dest.${country}.guide`) && (
+        {c(`dest.${country}.guide`) && !/\[(TO FILL|VERIFY)/i.test(c(`dest.${country}.guide`)) && (
           <section className="card">
             <Prose text={c(`dest.${country}.guide`)} />
           </section>

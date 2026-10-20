@@ -60,3 +60,8 @@ export const SCHOLARSHIP_BOOKING_CONTENT: ContentMap = {
   "tpl.intro_booked": {"en": "TUSOME: {name}, your free consultation is booked for {when} (EAT). We will contact you before then.", "sw": "TUSOME: {name}, mashauriano yako ya bure yamepangwa {when} (EAT). Tutawasiliana nawe kabla ya muda huo."},
   "scholarships_note": {"en": "Scholarships are awarded by the provider, not by TUSOME, and are competitive. Always check the details on the provider's own page. Your counsellor can help you prepare an application.", "sw": "Ufadhili hutolewa na mtoaji, si TUSOME, na kuna ushindani. Daima hakikisha maelezo kwenye ukurasa wa mtoaji mwenyewe. Mshauri wako anaweza kukusaidia kuandaa maombi."},
 };
+
+// Launch (keep in step with supabase/migrations/20261022000000_pathways_launch.sql).
+export const LAUNCH_CONTENT: ContentMap = {
+  "manual_payment_instructions": {"en": "[TO FILL: how to pay TZS 50,000 to TUSOME by mobile money — Lipa Namba / till or paybill number and business name for each network, and bank details if allowed.]\n\nAfter paying, enter the transaction reference from your confirmation SMS below. Our Finance team checks it, usually within one working day, and then opens your file.", "sw": "[TO FILL: jinsi ya kulipa TZS 50,000 kwa TUSOME kwa pesa ya simu — Lipa Namba / namba ya till au paybill na jina la biashara kwa kila mtandao, na taarifa za benki ikiruhusiwa.]\n\nBaada ya kulipa, weka namba ya muamala kutoka kwenye SMS ya uthibitisho hapa chini. Timu yetu ya Fedha huikagua, kwa kawaida ndani ya siku moja ya kazi, kisha hufungua faili lako."},
+};

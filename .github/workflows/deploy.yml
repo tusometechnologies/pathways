@@ -1,0 +1,67 @@
+name: Deploy
+
+# Manual: Actions → Deploy → Run workflow, choose staging or production.
+# Needs these secrets on the matching GitHub environment:
+#   SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD,
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_TUSOME_WHATSAPP,
+#   PATHWAYS_APP_URL, BEEM_API_KEY, BEEM_SECRET_KEY, BEEM_SENDER_ID
+# The web build is uploaded as an artifact for the chosen static host
+# [TO FILL: host, e.g. Cloudflare Pages or Netlify, and its deploy step].
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: staging or production
+        required: true
+        type: choice
+        options: [staging, production]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Database migrations
+        working-directory: apps/pathways-web
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+          supabase db push
+      - name: Edge Functions and their secrets
+        working-directory: apps/pathways-web
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase secrets set --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}" \
+            PATHWAYS_APP_URL="${{ secrets.PATHWAYS_APP_URL }}" \
+            PATHWAYS_ALLOWED_ORIGIN="${{ secrets.PATHWAYS_APP_URL }}" \
+            BEEM_API_KEY="${{ secrets.BEEM_API_KEY }}" \
+            BEEM_SECRET_KEY="${{ secrets.BEEM_SECRET_KEY }}" \
+            BEEM_SENDER_ID="${{ secrets.BEEM_SENDER_ID }}"
+          supabase functions deploy --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+      - name: Web build (live only, no demo code)
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_TUSOME_WHATSAPP: ${{ secrets.VITE_TUSOME_WHATSAPP }}
+        run: |
+          npm run build
+          test -z "$(ls apps/pathways-web/dist/assets | grep -i demo)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pathways-web-${{ inputs.environment }}
+          path: apps/pathways-web/dist

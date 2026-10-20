@@ -1,12 +1,12 @@
 // Demo walkthrough at 360x640 with screenshots. Not part of `npm test`.
-// Build and preview first: npx vite build && npx vite preview --port 5181 --strictPort
+// Demo build only. Build and preview first: npm run build:demo && npx vite preview --outDir dist-demo --port 5181 --strictPort
 // Then: npm i --no-save playwright && node test/walkthrough.cjs /tmp/pathways-shots
 // Set CHROMIUM_PATH to use an installed Chromium.
 const { chromium } = require("playwright");
 const SHOTS = process.argv[2] || "shots";
 const fs = require("fs");
 fs.mkdirSync(SHOTS, { recursive: true });
-const base = "http://localhost:5181/";
+const base = process.env.BASE || "http://localhost:5181/";
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "en-GB" });
@@ -29,6 +29,26 @@ const base = "http://localhost:5181/";
   };
   const pick = (label) => page.getByRole("radio", { name: label, exact: true }).click();
 
+  const MANUAL = process.env.MANUAL === "1";
+  const staffLogin = async (email) => {
+    await page.goto(base + "#/staff");
+    await page.fill('input[type="email"]', email);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.fill('input[inputmode="numeric"]', "123456");
+    await page.getByRole("button", { name: "Verify" }).click();
+    await page.waitForSelector(".staff-nav");
+  };
+  page.on("dialog", (d) => d.accept());
+  if (MANUAL) {
+    // Admin switches to manual payments (the launch default) before the student starts.
+    await staffLogin("admin@demo");
+    await page.goto(base + "#/staff/settings");
+    await page.waitForSelector("text=How students pay");
+    await page.locator("select", { has: page.locator('option[value="manual"]') }).selectOption("manual");
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await page.waitForSelector("text=Saved.");
+    await page.getByRole("button", { name: "Sign out" }).click();
+  }
   await page.goto(base);
   await page.waitForSelector(".hero");
   // Default language follows the browser (en-GB here).
@@ -148,9 +168,33 @@ const base = "http://localhost:5181/";
   await shot("pay");
   if (!(await page.textContent("body")).includes(disc)) errors.push("disclosure missing on payment");
   await page.locator(".card .check input").check();
-  await next();
-  await page.waitForSelector("text=Check your phone");
-  await shot("pay-waiting");
+  if (MANUAL) {
+    if (await page.getByRole("radio", { name: /Card/ }).count()) errors.push("card offered in manual mode");
+    if (!(await page.textContent("body")).includes("How to pay")) errors.push("manual payment instructions missing");
+    await next();
+    if (!(await page.textContent("body")).includes("exactly as in the SMS")) errors.push("reference not required");
+    await page.fill('input[autocapitalize="characters"]', "qk7abc1234");
+    await shot("pay-manual");
+    await next();
+    await page.waitForSelector("text=Finance team is checking");
+    await shot("pay-manual-checking");
+    // Coming back to the payment page shows the status, not the form again.
+    await page.goto(base + "#/pay");
+    await page.waitForSelector("text=Finance team is checking");
+    await staffLogin("finance@demo");
+    await page.goto(base + "#/staff/payments");
+    await page.waitForSelector("text=Payments to verify (1)");
+    if (!(await page.textContent("main")).includes("QK7ABC1234")) errors.push("reference not shown to Finance");
+    await shot("finance-verify");
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await page.waitForSelector("text=Payments to verify (0)");
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.goto(base + "#/pay/" + (await page.evaluate(() => JSON.parse(localStorage.getItem("pw:demo-state-v1")).payments.find((p) => p.providerRef === "QK7ABC1234").id)));
+  } else {
+    await next();
+    await page.waitForSelector("text=Check your phone");
+    await shot("pay-waiting");
+  }
   await page.waitForSelector("text=Payment received", { timeout: 15000 });
   await shot("receipt");
   const rtext = await page.textContent("body");

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { HelpButton } from "./public/HelpButton.tsx";
 import { Prose } from "./ui/kit.tsx";
-import { isLive, loadBackend } from "./backend/index.ts";
+import { isDemo, loadBackend } from "./backend/index.ts";
 import type { Backend, PublicConfig } from "./backend/types.ts";
 import { I18nProvider, useI18n } from "./i18n/index.tsx";
 import { navigate, usePath } from "./lib/router.ts";
@@ -110,7 +110,7 @@ function Footer() {
         ))}
         <a href="#/privacy">{t("privacy")}</a>
       </nav>
-      {c("contact") && (
+      {c("contact") && !/\[(TO FILL|VERIFY)/i.test(c("contact")) && (
         <div className="footer-contact">
           <strong>{t("contactUsTitle")}</strong>
           <Prose text={c("contact")} />
@@ -200,8 +200,17 @@ export default function App() {
   }, []);
   return (
     <I18nProvider>
-      {!isLive && <DemoBanner />}
-      {error && <p className="main">Could not load. Please check your connection and reload. ({error})</p>}
+      {isDemo && <DemoBanner />}
+      {error && (
+        <main className="main">
+          <h1>TUSOME Study Abroad Pathways</h1>
+          <p>We could not load the page. Please check your connection and try again. / Tumeshindwa kupakia ukurasa. Tafadhali angalia mtandao wako na ujaribu tena.</p>
+          <button className="btn primary" onClick={() => location.reload()}>
+            Try again / Jaribu tena
+          </button>
+          <p className="small muted">{error}</p>
+        </main>
+      )}
       {!boot && !error && <p className="main muted">…</p>}
       {boot && (
         <AppProvider backend={boot.backend} initialConfig={boot.config}>

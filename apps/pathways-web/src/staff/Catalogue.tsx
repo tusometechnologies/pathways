@@ -236,7 +236,7 @@ export default function Catalogue() {
   const { backend, config } = useApp();
   const { me } = useStaff();
   const canEdit = me.role === "admin" || me.role === "dri";
-  const [tab, setTab] = useState<"programmes" | "universities" | "scholarships">("programmes");
+  const [tab, setTab] = useState<"programmes" | "universities" | "scholarships">(me.scholarshipEditor && !canEdit ? "scholarships" : "programmes");
   const [unis, setUnis] = useState<UniversityRecord[] | null>(null);
   const [progs, setProgs] = useState<Programme[] | null>(null);
   const [editU, setEditU] = useState<UniversityRecord | null>(null);
@@ -276,7 +276,7 @@ export default function Catalogue() {
       <ErrorText error={error} />
 
       {tab === "scholarships" ? (
-        <ScholarshipsAdmin canEdit={canEdit} />
+        <ScholarshipsAdmin canEdit={canEdit || !!me.scholarshipEditor} />
       ) : tab === "universities" ? (
         <>
           {editU && <UniversityForm value={editU} onSave={(u) => save(() => backend.saveUniversity(u))} onCancel={() => setEditU(null)} />}

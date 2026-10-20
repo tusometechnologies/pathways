@@ -24,6 +24,9 @@ TUSOME Technologies, confidential. Built from the internal build prompt v0.1 (15
 | P-D16 | 2026-10-20 | **Callback requests need consent and are limited to 3 per phone number per day.** Any counsellor can take one; the first person to change its status is recorded. | Data protection and spam control without an account or CAPTCHA. | Implemented |
 | P-D17 | 2026-10-21 | **Free first consultation** (30 minutes, one per phone number), booked on the public site without an account, using the same consultation times as paid files. On by default; Admin/DRI can switch it off or change the length. | Approved by management on 2026-10-20 to lower the barrier for first-time families. | Implemented |
 | P-D18 | 2026-10-21 | **Scholarships listing**: shown only when verified with a source and check date, and before the deadline. Deadlines shown as dates, never as countdowns (rule 2). Matching scholarships are suggested on the results screen. | Families ask about funding first. | Implemented; needs a data owner (P-O14) |
+| P-D19 | 2026-10-21 | **Scholarship owners: Joseph and Hamis, re-checking monthly.** Any staff member can be given "Can edit scholarships" by an Admin. Reminder alert after 30 days without a check; hidden from students after 62 days. | Decided by management on 2026-10-21. | Implemented |
+| P-D20 | 2026-10-21 | **Manual mobile-money payments until an aggregator is contracted.** The student pays TUSOME's number and enters the transaction reference; Finance or Admin confirms it against the statement, which opens the file and issues the receipt. A reference can be used once. The aggregator (P-O1) can be switched on later in settings. | Allows going public without waiting for the aggregator contract. | Implemented |
+| P-D21 | 2026-10-21 | **No demo in public builds.** Production builds only talk to the live database; the demo is a separate, explicitly named build for development, training and tests. | Requested by management for going public. | Implemented; the deploy workflow fails if demo code is found |
 
 ## Open items before launch
 
@@ -31,7 +34,7 @@ TUSOME Technologies, confidential. Built from the internal build prompt v0.1 (15
 
 | # | Item | Owner | Where it lives |
 |---|---|---|---|
-| P-O1 | **Payment aggregator** [TO FILL/VERIFY]: Selcom, AzamPay, Pesapal or DPO — contract, fees, settlement, USSD-push support for M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, card. Then implement the provider adapter. Sandbox only until then. | Management + engineering | `supabase/functions/_shared/payments.ts`, `pay`, `payment-webhook` |
+| P-O1 | **Payment aggregator** (not needed for launch: manual payments, P-D20) [TO FILL/VERIFY]: Selcom, AzamPay, Pesapal or DPO — contract, fees, settlement, USSD-push support for M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, card. Then implement the provider adapter. Sandbox only until then. | Management + engineering | `supabase/functions/_shared/payments.ts`, `pay`, `payment-webhook` |
 | P-O2 | **Fee validity period** [TO FILL] (e.g. 12 months or one intake cycle) and **refund policy** [TO FILL]. | Management | Staff → Matching settings (validity), Content → Fee terms |
 | P-O3 | **Privacy notice** [TO FILL with legal adviser] and PDPA 2022 requirements [VERIFY]: registration as data controller/processor, cross-border transfer of documents to universities abroad, retention periods for paid files and payments, deletion rules. | Legal adviser | Content → Privacy notice; Settings → retention |
 | P-O4 | **TRA EFD/VFD receipt requirements** [VERIFY with TUSOME accountant]; TUSOME TIN/VRN and address on the receipt [TO FILL]. | Accountant | `src/student/Pay.tsx` (Receipt) |
@@ -41,7 +44,7 @@ TUSOME Technologies, confidential. Built from the internal build prompt v0.1 (15
 | P-O8 | **WhatsApp Business API and email providers** [TO FILL]. Email is also needed for staff invitations (Supabase SMTP settings). SMS goes through Beem; confirm the sender ID for this service with Beem [VERIFY]. | Management | `notify-dispatch` |
 | P-O9 | **Domain** [TO FILL]: the prompt says a subdomain of `tusome.africa`; staff email uses `tusome.ac.tz`. Confirm which domain TUSOME owns for this service. | Management | Hosting |
 | P-O13 | **Public page content** [TO FILL]: contact details (footer), the six destination guides (visa and living notes must be checked with embassies/official sources), and review of the About and Services texts. | Counselling lead + management | Staff → Content |
-| P-O14 | **Scholarship data owner** [TO FILL]: who enters and re-checks scholarships (suggested: the DRI, monthly), and from which official sources. The listing stays empty until then. | Management | Catalogue → Scholarships |
+| P-O14 | ~~Scholarship data owner~~ Joseph and Hamis, monthly (P-D19). | – | – |
 | P-O15 | **Consultation times for free sessions**: counsellors need to publish enough times to meet demand; review no-show rates after the first month and adjust (e.g. confirm by SMS the day before). | Counselling lead | Consultation times |
 | P-O10 | **Logo** [TO FILL]: upload the official TUSOME logo; a gradient "T" placeholder is used. | Brand | `public/`, top bar |
 | P-O11 | **Live tests**: migrations, storage policies and Edge Functions start on a local Supabase stack (CLI 2.121, Postgres 17), and live matching returns results. Still to do: the full live walkthrough, a hosted staging project, real SMS/OTP, a Lighthouse run on a throttled device, and a real provider's payment sandbox. | Engineering | `apps/pathways-web/test/live-walkthrough.cjs` |

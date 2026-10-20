@@ -34,6 +34,8 @@ export interface PublicConfig {
   /** Payments are simulated (sandbox or demo). */
   sandbox: boolean;
   freeConsultation: { enabled: boolean; minutes: number };
+  /** "manual": pay TUSOME's mobile-money number, then give the reference; "provider": USSD push / card via the aggregator. */
+  paymentsMode: "manual" | "provider";
 }
 
 export interface FreeSlot {
@@ -286,6 +288,8 @@ export interface StaffUser {
   id: string;
   role: StaffRole;
   name: string;
+  /** May edit scholarships whatever the role (decision P-D19). */
+  scholarshipEditor?: boolean;
   phone?: string | null;
   email?: string | null;
 }
@@ -370,7 +374,9 @@ export interface FinancePayment {
   method: string;
   provider: string;
   providerRef: string | null;
+  msisdn: string | null;
   status: string;
+  failureReason: string | null;
   receiptNumber: string | null;
   createdAt: string;
 }
@@ -400,7 +406,7 @@ export interface Backend {
   uploadDocument(id: string, docType: DocType, file: File | null, onProgress?: (pct: number) => void): Promise<DocRecord>;
   removeDocument(docId: string): Promise<void>;
   documentUrl(docId: string): Promise<string>;
-  startPayment(id: string, method: PayMethod, msisdn: string | null): Promise<{ paymentId: string; status: string; redirectUrl?: string; blockers?: string[] }>;
+  startPayment(id: string, method: PayMethod, msisdn: string | null, reference?: string): Promise<{ paymentId: string; status: string; redirectUrl?: string; blockers?: string[]; error?: string }>;
   getPayment(paymentId: string): Promise<Payment | null>;
   fileDetail(id: string): Promise<StudentFileDetail>;
   sendMessage(id: string, body: string, fromStaff?: boolean): Promise<void>;
@@ -424,7 +430,7 @@ export interface Backend {
   /** Admin only: everyone with a staff role, including inactive people. */
   staffOverview(): Promise<StaffMember[]>;
   inviteStaff(i: StaffInvite): Promise<void>;
-  updateStaff(id: string, patch: { role?: StaffRole; name?: string; phone?: string | null; active?: boolean }): Promise<void>;
+  updateStaff(id: string, patch: { role?: StaffRole; name?: string; phone?: string | null; active?: boolean; scholarshipEditor?: boolean }): Promise<void>;
   resendInvite(id: string): Promise<void>;
   /** After following an invitation or reset link: true when the link signed the person in. */
   staffAcceptInvite(): Promise<boolean>;
@@ -450,6 +456,8 @@ export interface Backend {
   saveContent(key: string, lang: "en" | "sw", body: string): Promise<void>;
   financePayments(): Promise<FinancePayment[]>;
   recordRefund(paymentId: string, note: string): Promise<void>;
+  confirmManualPayment(paymentId: string): Promise<void>;
+  rejectManualPayment(paymentId: string, reason: string): Promise<void>;
   analyticsRows(): Promise<AnalyticsRow[]>;
   callbacks(): Promise<CallbackRequest[]>;
   introBookings(): Promise<IntroBooking[]>;

@@ -11,4 +11,5 @@ psql -q -v ON_ERROR_STOP=1 \
   -f migrations/20261017000000_pathways_staff_admin.sql \
   -f migrations/20261020000000_pathways_public_pages.sql \
   -f migrations/20261021000000_pathways_scholarships_free_consultation.sql \
+  -f migrations/20261022000000_pathways_launch.sql \
   -f tests/access_test.sql

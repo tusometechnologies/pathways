@@ -372,4 +372,49 @@ update public.intro_bookings set status = 'done', staff_note = 'Talked about nur
 select pg_temp.expect((select status from public.intro_bookings) = 'done', 'counsellors record the outcome of a free consultation');
 select pg_temp.reset();
 
+-- ---------------------------------------------------------------- scholarship owners
+-- Finance user f1 becomes a scholarship editor (as Hamis would, whatever his role).
+update public.staff set scholarship_editor = true where user_id = '00000000-0000-0000-0000-0000000000f1';
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1', 'aal2');
+insert into public.scholarships (name, country, coverage, source_url, last_checked, verified) values ('DEMO Editor Award', 'TZ', 'partial', 'https://example.test/e', current_date, true);
+select pg_temp.expect((select count(*) from public.scholarships where name = 'DEMO Editor Award') = 1, 'a named scholarship editor can add scholarships whatever their role');
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000c1', 'aal2');
+select pg_temp.expect(pg_temp.fails($$insert into public.scholarships (name, country, coverage) values ('X', 'IN', 'full')$$), 'other staff still cannot edit scholarships');
+select pg_temp.reset();
+update public.scholarships set last_checked = current_date - 40 where name = 'DEMO Open Award';
+update public.scholarships set last_checked = current_date - 70 where name = 'DEMO Editor Award';
+select pg_temp.expect(public.scholarship_recheck_alerts() = 2 and public.scholarship_recheck_alerts() = 0, 'one re-check alert per scholarship older than a month');
+set role anon;
+select pg_temp.expect((select array_agg(name) from public.listed_scholarships) = array['DEMO Open Award'], 'scholarships not re-checked for 62 days are hidden from the public');
+reset role;
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1', 'aal2');
+select pg_temp.expect((select count(*) from public.staff_alerts where kind = 'scholarship_recheck') = 2, 'the scholarship editor sees the re-check alerts');
+update public.scholarships set last_checked = current_date where name = 'DEMO Editor Award';
+select pg_temp.reset();
+select pg_temp.expect((select count(*) from public.staff_alerts where kind = 'scholarship_recheck' and resolved_at is null) = 1, 're-checking a scholarship closes its alert');
+
+-- ---------------------------------------------------------------- manual payments
+-- The minor's request (2) is ready to pay; the payment row comes from the pay function (service role).
+set role service_role;
+insert into public.payments (id, request_id, amount, method, provider, provider_ref, msisdn) values
+  ('40000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000002', 50000, 'mpesa', 'manual', 'qk7abc123', '+255712000002');
+reset role;
+select pg_temp.expect(pg_temp.fails($$insert into public.payments (request_id, amount, method, provider, provider_ref) values ('30000000-0000-0000-0000-000000000002', 50000, 'mpesa', 'manual', 'QK7ABC123')$$),
+  'a transaction reference cannot be used twice');
+select pg_temp.expect((select count(*) from public.staff_alerts where kind = 'manual_payment') = 1, 'Finance is alerted to verify a manual payment');
+select pg_temp.act('00000000-0000-0000-0000-0000000000c1', 'aal2');
+select pg_temp.expect(pg_temp.fails($$select public.confirm_manual_payment('40000000-0000-0000-0000-000000000005')$$), 'counsellors cannot confirm payments');
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect(pg_temp.fails($$select public.confirm_manual_payment('40000000-0000-0000-0000-000000000005')$$), 'students cannot confirm their own payment');
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1', 'aal2');
+select pg_temp.expect((select count(*) from public.finance_payments() where provider = 'manual' and msisdn is not null) = 1, 'Finance sees the payer number to check the statement');
+select pg_temp.expect(pg_temp.fails($$select public.reject_manual_payment('40000000-0000-0000-0000-000000000005', '')$$), 'rejecting needs a reason');
+select public.confirm_manual_payment('40000000-0000-0000-0000-000000000005');
+select pg_temp.reset();
+select pg_temp.expect((select file_number like 'SA-%' from public.requests where id = '30000000-0000-0000-0000-000000000002'), 'confirming a manual payment opens the file');
+select pg_temp.expect((select resolved_at is not null from public.staff_alerts where kind = 'manual_payment'), 'confirming closes the alert');
+
 select 'all access checks passed' as result;

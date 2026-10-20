@@ -22,7 +22,7 @@ import {
 } from "@tusome/pathways-core";
 import { store } from "../lib/storage.ts";
 import type { ContentMap } from "../i18n/index.tsx";
-import { DEFAULT_CONTENT, DEFAULT_PROFESSIONS, PUBLIC_PAGE_CONTENT, SCHOLARSHIP_BOOKING_CONTENT } from "./defaultContent.ts";
+import { DEFAULT_CONTENT, DEFAULT_PROFESSIONS, LAUNCH_CONTENT, PUBLIC_PAGE_CONTENT, SCHOLARSHIP_BOOKING_CONTENT } from "./defaultContent.ts";
 import { DEMO_PROGRAMMES, DEMO_SCHOLARSHIPS, DEMO_SETTINGS, DEMO_UNIVERSITIES } from "./demoData.ts";
 import { completeness, currentConsents, docStatuses, toListed } from "./shared.ts";
 import type {
@@ -190,14 +190,14 @@ const initial = (): State => {
       free_consultation: { enabled: true, minutes: 30 },
     },
     scholarships: DEMO_SCHOLARSHIPS,
-    content: { ...DEFAULT_CONTENT, ...PUBLIC_PAGE_CONTENT, ...SCHOLARSHIP_BOOKING_CONTENT },
+    content: { ...DEFAULT_CONTENT, ...PUBLIC_PAGE_CONTENT, ...SCHOLARSHIP_BOOKING_CONTENT, ...LAUNCH_CONTENT },
     contentVersions: {},
     counters: { "file-2026": 1, "receipt-2026": 1 },
   };
 };
 
 let state: State = store.get<State>(KEY) ?? initial();
-state.content = { ...PUBLIC_PAGE_CONTENT, ...SCHOLARSHIP_BOOKING_CONTENT, ...state.content };
+state.content = { ...PUBLIC_PAGE_CONTENT, ...SCHOLARSHIP_BOOKING_CONTENT, ...LAUNCH_CONTENT, ...state.content };
 state.settings.free_consultation ??= { enabled: true, minutes: 30 };
 state.scholarships ??= DEMO_SCHOLARSHIPS;
 const save = () => store.set(KEY, state);
@@ -320,6 +320,7 @@ export const demoBackend: Backend = {
       maxUploadMb: (state.settings.uploads as { max_mb: number }).max_mb,
       whatsapp: "+255700000100",
       sandbox: true,
+      paymentsMode: (state.settings.payments as { mode?: string } | undefined)?.mode === "manual" ? "manual" : "provider",
       freeConsultation: { enabled: !!(state.settings.free_consultation as { enabled?: boolean } | undefined)?.enabled, minutes: Number((state.settings.free_consultation as { minutes?: number } | undefined)?.minutes ?? 30) },
     };
   },
@@ -442,12 +443,24 @@ export const demoBackend: Backend = {
   async documentUrl() {
     return "data:text/plain;charset=utf-8," + encodeURIComponent("DEMO — the demo mode does not keep uploaded files.");
   },
-  async startPayment(id, method, msisdn) {
+  async startPayment(id, method, msisdn, reference) {
     await wait(400);
     const r = req(id);
     const b = blockers(r);
     if (b.length) return { paymentId: "", status: "blocked", blockers: b };
     const phone = method === "card" ? null : normalizePhone(msisdn ?? "");
+    if ((state.settings.payments as { mode?: string } | undefined)?.mode === "manual") {
+      const ref = (reference ?? "").trim().toUpperCase();
+      if (!/^[A-Z0-9]{6,30}$/.test(ref)) return { paymentId: "", status: "failed", error: "invalid_reference" };
+      if (state.payments.some((x) => x.providerRef?.toUpperCase() === ref && x.status !== "failed")) return { paymentId: "", status: "failed", error: "reference_used" };
+      const waiting = state.payments.find((x) => x.requestId === id && x.status === "pending" && x.providerRef && !x.providerRef.startsWith("DEMO-"));
+      if (waiting) return { paymentId: waiting.id, status: "pending" };
+      const mp: Payment = { id: uid(), requestId: id, amount: (state.settings.fee as { amount: number }).amount, method, msisdn: phone, status: "pending", providerRef: ref, receiptNumber: null, failureReason: null, createdAt: now() };
+      state.payments.push(mp);
+      alert("manual_payment", null, `Payment to verify: TZS ${mp.amount} by ${method}, reference ${ref} from ${phone} (request ${r.ref})`);
+      save();
+      return { paymentId: mp.id, status: "pending" };
+    }
     const p: Payment = { id: uid(), requestId: id, amount: (state.settings.fee as { amount: number }).amount, method, msisdn: phone, status: "pending", providerRef: `DEMO-${ref()}`, receiptNumber: null, failureReason: null, createdAt: now() };
     state.payments.push(p);
     save();
@@ -561,7 +574,7 @@ export const demoBackend: Backend = {
     requireStaff("admin");
     return state.staff.map((s) => ({
       ...s, active: s.active !== false, createdAt: s.createdAt ?? daysAgo(30), lastSignInAt: s.invited ? null : s.lastSignInAt ?? daysAgo(1),
-      mfaEnrolled: !s.invited,
+      mfaEnrolled: !s.invited, scholarshipEditor: !!s.scholarshipEditor,
       openFiles: state.requests.filter((r) => r.assignedCounsellor === s.id && !["arrived", "closed"].includes(r.stage)).length,
     }));
   },
@@ -585,6 +598,7 @@ export const demoBackend: Backend = {
     if (p.name !== undefined) s.name = p.name;
     if (p.phone !== undefined) s.phone = p.phone;
     if (p.active !== undefined) s.active = p.active;
+    if (p.scholarshipEditor !== undefined) s.scholarshipEditor = p.scholarshipEditor;
     save();
   },
   async resendInvite() {
@@ -726,9 +740,18 @@ export const demoBackend: Backend = {
     return state.payments
       .map((p) => {
         const r = req(p.requestId);
-        return { id: p.id, fileNumber: r.fileNumber, ref: r.ref, amount: p.amount, method: p.method, provider: "demo", providerRef: p.providerRef, status: p.status, receiptNumber: p.receiptNumber, createdAt: p.createdAt };
+        return { id: p.id, fileNumber: r.fileNumber, ref: r.ref, amount: p.amount, method: p.method, provider: p.providerRef?.startsWith("DEMO-") ? "demo" : "manual", providerRef: p.providerRef, msisdn: p.msisdn, status: p.status, failureReason: p.failureReason, receiptNumber: p.receiptNumber, createdAt: p.createdAt };
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async confirmManualPayment(paymentId) {
+    requireStaff("admin", "finance");
+    completePayment(paymentId, "success");
+  },
+  async rejectManualPayment(paymentId, reason) {
+    requireStaff("admin", "finance");
+    if (!reason.trim()) throw new Error("Give a reason the student will understand");
+    completePayment(paymentId, "failed", reason);
   },
   async recordRefund(paymentId) {
     requireStaff("admin", "finance");
@@ -788,7 +811,8 @@ export const demoBackend: Backend = {
     return (state.scholarships ?? []).map((x) => ({ ...x }));
   },
   async saveScholarship(x) {
-    requireStaff("admin", "dri");
+    const me = requireStaff();
+    if (me.role !== "admin" && me.role !== "dri" && !me.scholarshipEditor) throw new Error("Not allowed");
     if (x.verified && (!x.sourceUrl || !x.lastChecked)) throw new Error("A verified scholarship needs a source and a 'last checked' date.");
     const list = (state.scholarships ??= []);
     const i = list.findIndex((y) => y.id === x.id);

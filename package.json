@@ -10,6 +10,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev": "npm run dev -w @tusome/pathways-web",
     "build": "npm run build -w @tusome/pathways-web",
-    "test:db": "sh scripts/test-db.sh"
+    "test:db": "sh scripts/test-db.sh",
+    "dev:demo": "npm run dev:demo -w @tusome/pathways-web"
   }
 }

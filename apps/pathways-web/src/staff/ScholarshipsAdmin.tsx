@@ -97,10 +97,22 @@ export default function ScholarshipsAdmin({ canEdit }: { canEdit: boolean }) {
   }, [backend]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rows) return error ? <ErrorText error={error} /> : <Loading />;
   const today = new Date().toISOString().slice(0, 10);
-  const shownToStudents = (s: StaffScholarship) => s.verified && s.active && !!s.sourceUrl && !!s.lastChecked && (!s.deadline || s.deadline >= today);
+  const daysAgo = (d: string | null) => (d ? Math.floor((Date.parse(today) - Date.parse(d)) / 86_400_000) : null);
+  const shownToStudents = (s: StaffScholarship) =>
+    s.verified && s.active && !!s.sourceUrl && !!s.lastChecked && (daysAgo(s.lastChecked) ?? 999) <= 62 && (!s.deadline || s.deadline >= today);
+  const due = rows.filter((s) => s.verified && s.active && (!s.deadline || s.deadline >= today) && (daysAgo(s.lastChecked) ?? 999) > 30);
   return (
     <>
       {edit && <Form value={edit} onSave={(s) => backend.saveScholarship(s).then(() => { setEdit(null); load(); }).catch(setError)} onCancel={() => setEdit(null)} />}
+      <p className="small muted">
+        Owners: Joseph and Hamis (re-check monthly). Re-check each scholarship against the provider's page and update "Last checked". After 30 days a reminder
+        appears; after 62 days the scholarship is hidden from students until it is re-checked.
+      </p>
+      {due.length > 0 && (
+        <p className="notice warn">
+          Due for re-check: {due.map((s) => s.name).join(", ")}
+        </p>
+      )}
       <ErrorText error={error} />
       {canEdit && (
         <button className="btn primary small" style={{ margin: "12px 0" }} onClick={() => setEdit(blank())}>
@@ -130,7 +142,10 @@ export default function ScholarshipsAdmin({ canEdit }: { canEdit: boolean }) {
                   {s.country} · {s.coverage}
                 </td>
                 <td>{s.deadline ?? "Rolling"}{s.deadline && s.deadline < today && <div className="pill">Closed</div>}</td>
-                <td>{s.lastChecked ?? "—"}</td>
+                <td>
+                  {s.lastChecked ?? "—"}
+                  {(daysAgo(s.lastChecked) ?? 0) > 30 && s.verified && <div className="pill warn">Re-check due</div>}
+                </td>
                 <td>{shownToStudents(s) ? <span className="pill ok">Yes</span> : <span className="pill">No</span>}</td>
                 <td>
                   {canEdit && (

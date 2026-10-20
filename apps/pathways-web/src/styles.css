@@ -260,3 +260,7 @@ tr.click:hover { background: #faf8ff; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+.checklist { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; }
+.checklist li { padding: 10px 12px; border-radius: 10px; background: var(--ground); }
+.checklist li.check-block { background: var(--bad-soft); }

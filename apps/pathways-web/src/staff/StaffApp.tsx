@@ -15,6 +15,7 @@ const Finance = lazy(() => import("./Finance.tsx"));
 const Analytics = lazy(() => import("./Analytics.tsx"));
 const StaffAdmin = lazy(() => import("./StaffAdmin.tsx"));
 const Callbacks = lazy(() => import("./Callbacks.tsx"));
+const Launch = lazy(() => import("./Launch.tsx"));
 
 const StaffCtx = createContext<{ me: StaffUser; staff: StaffUser[] } | null>(null);
 export const useStaff = () => useContext(StaffCtx)!;
@@ -31,6 +32,7 @@ const NAV: { path: string; label: string; roles: StaffRole[] }[] = [
   { path: "/staff/payments", label: "Payments", roles: ["admin", "dri", "finance"] },
   { path: "/staff/analytics", label: "Analytics", roles: ["admin", "dri", "counsellor", "finance"] },
   { path: "/staff/team", label: "Staff", roles: ["admin"] },
+  { path: "/staff/launch", label: "Launch checklist", roles: ["admin", "dri"] },
 ];
 
 /** First visit from an invitation or password-reset email: choose a password. */
@@ -172,7 +174,8 @@ export default function StaffApp({ path }: { path: string }) {
   if (me === undefined) return <Loading />;
   if (!me) return <Login onDone={setMe} />;
 
-  const nav = NAV.filter((n) => n.roles.includes(me.role));
+  // Scholarship editors (decision P-D19) get the Catalogue whatever their role.
+  const nav = NAV.filter((n) => n.roles.includes(me.role) || (n.path === "/staff/catalogue" && me.scholarshipEditor));
   const sub = path.replace(/^\/staff\/?/, "");
   if (!sub) {
     setTimeout(() => navigate(nav[0].path), 0);
@@ -192,6 +195,7 @@ export default function StaffApp({ path }: { path: string }) {
   else if (section === "analytics") content = <Analytics />;
   else if (section === "team") content = <StaffAdmin />;
   else if (section === "callbacks") content = <Callbacks />;
+  else if (section === "launch") content = <Launch />;
   else content = <p>Not found.</p>;
 
   return (

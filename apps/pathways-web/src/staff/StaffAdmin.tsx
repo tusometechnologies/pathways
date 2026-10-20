@@ -133,6 +133,7 @@ export default function StaffAdmin() {
               <th>Last sign-in</th>
               <th>2-factor</th>
               <th>Open files</th>
+              <th>Scholarships</th>
               <th />
             </tr>
           </thead>
@@ -160,6 +161,18 @@ export default function StaffAdmin() {
                   <td>{s.lastSignInAt ? fmtDate(s.lastSignInAt, "en") : <span className="pill warn">Invitation not accepted</span>}</td>
                   <td>{s.mfaEnrolled ? <span className="pill ok">Set up</span> : <span className="pill warn">Not yet</span>}</td>
                   <td>{s.openFiles}</td>
+                  <td>
+                    <label className="check" style={{ padding: 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={s.role === "admin" || s.role === "dri" || !!s.scholarshipEditor}
+                        disabled={busy || !s.active || s.role === "admin" || s.role === "dri"}
+                        onChange={(e) => run(() => backend.updateStaff(s.id, { scholarshipEditor: e.target.checked }), `${s.name} ${e.target.checked ? "can now" : "can no longer"} edit scholarships.`)}
+                        aria-label={`${s.name} can edit scholarships`}
+                      />
+                      <span className="small">Can edit</span>
+                    </label>
+                  </td>
                   <td>
                     <div className="row">
                       {!s.lastSignInAt && s.active && (

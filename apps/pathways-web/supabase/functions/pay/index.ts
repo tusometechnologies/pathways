@@ -1,4 +1,7 @@
-// POST { requestId, method, msisdn } → starts a TZS file-opening payment.
+// POST { requestId, method, msisdn, reference? } → starts a TZS file-opening payment.
+// Mode (settings 'payments'): "manual" until an aggregator is contracted — the
+// student has already paid TUSOME's mobile-money number and gives the
+// transaction reference; Finance confirms it. "provider" uses PAYMENTS_PROVIDER.
 // The database refuses the payment row if consents (or guardian consent for
 // an under-18 student) are missing, whatever this function does.
 import { normalizePhone } from "../_shared/core.ts";
@@ -21,7 +24,8 @@ Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
-  const { requestId, method, msisdn } = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => ({}));
+  const { requestId, method, msisdn } = body;
   if (!requestId || !PAY_METHODS.includes(method)) return json(400, { error: "requestId and a valid method are required" });
   const phone = method === "card" ? null : normalizePhone(String(msisdn ?? ""));
   if (method !== "card" && !phone) return json(400, { error: "invalid_phone" });
@@ -43,6 +47,22 @@ Deno.serve(async (req) => {
 
   const { data: fee } = await svc.from("settings").select("value").eq("key", "fee").maybeSingle();
   const amount = Number(fee?.value?.amount ?? 50000);
+  const { data: mode } = await svc.from("settings").select("value").eq("key", "payments").maybeSingle();
+
+  if ((mode?.value?.mode ?? "manual") === "manual") {
+    const reference = String(body.reference ?? "").trim().toUpperCase();
+    if (method === "card") return json(400, { error: "card_not_available" });
+    if (!/^[A-Z0-9]{6,30}$/.test(reference)) return json(400, { error: "invalid_reference" });
+    // One reference waiting for Finance at a time.
+    const { data: waiting } = await svc.from("payments").select("id").eq("request_id", requestId).eq("provider", "manual").eq("status", "pending").limit(1);
+    if (waiting?.length) return json(200, { paymentId: waiting[0].id, status: "pending", manual: true });
+    const { data: payment, error } = await svc.from("payments")
+      .insert({ request_id: requestId, amount, currency: "TZS", method, msisdn: phone, provider: "manual", provider_ref: reference })
+      .select("id").single();
+    if (error) return json(409, { error: error.code === "23505" ? "reference_used" : "blocked", detail: error.message });
+    return json(200, { paymentId: payment.id, status: "pending", manual: true });
+  }
+
   const provider = providerFor(`${Deno.env.get("SUPABASE_URL")}/functions/v1/payment-webhook`);
   const { data: payment, error } = await svc.from("payments")
     .insert({ request_id: requestId, amount, currency: "TZS", method, msisdn: phone, provider: provider.name })

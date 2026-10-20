@@ -52,7 +52,8 @@ export function Receipt({ payment, fileNumber }: { payment: Payment; fileNumber:
 
 function Waiting({ paymentId }: { paymentId: string }) {
   const { t } = useI18n();
-  const { backend, request, setRequest } = useApp();
+  const { backend, request, setRequest, config } = useApp();
+  const manual = config.paymentsMode === "manual";
   const [p, setP] = useState<Payment | null>(null);
   const [slow, setSlow] = useState(false);
 
@@ -69,8 +70,9 @@ function Waiting({ paymentId }: { paymentId: string }) {
         return;
       }
       if (x?.status === "failed") return;
-      if (Date.now() - started > 120_000) setSlow(true);
-      setTimeout(tick, Date.now() - started > 120_000 ? 15_000 : 3000);
+      if (!manual && Date.now() - started > 120_000) setSlow(true);
+      // Manual payments wait for Finance: check every half minute while the page is open.
+      setTimeout(tick, manual ? 30_000 : Date.now() - started > 120_000 ? 15_000 : 3000);
     };
     tick();
     return () => {
@@ -93,10 +95,20 @@ function Waiting({ paymentId }: { paymentId: string }) {
     return (
       <>
         <Notice kind="bad">
-          <strong>{t("payFailed")}</strong> {p.failureReason}
+          <strong>{manual ? t("payRejected") : t("payFailed")}</strong> {p.failureReason}
         </Notice>
         <p className="small">{t("payRef", { ref: p.providerRef ?? p.id.slice(0, 8) })}</p>
-        <ActionBar onNext={() => navigate("/pay")} nextLabel={t("retry")} />
+        <ActionBar onNext={() => navigate("/pay")} nextLabel={manual ? t("payTryAgain") : t("retry")} />
+      </>
+    );
+  if (manual)
+    return (
+      <>
+        <Notice kind="ok">{t("payChecking")}</Notice>
+        <p className="small">{t("payRef", { ref: p.providerRef ?? p.id.slice(0, 8) })}</p>
+        <a className="btn block" href="#/">
+          {t("nav_home")}
+        </a>
       </>
     );
   return (
@@ -118,8 +130,21 @@ export default function PayScreen({ paymentId }: { paymentId: string | null }) {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blockers, setBlockers] = useState<string[]>([]);
+  const [reference, setReference] = useState("");
   const [error, setError] = useState<unknown>(null);
   const missingLabel = useMissingLabel();
+
+  // A reference already waiting for Finance: show its status instead of the form.
+  useEffect(() => {
+    if (!request || paymentId || config.paymentsMode !== "manual") return;
+    backend
+      .fileDetail(request.id)
+      .then((d) => {
+        const waiting = d.payments.find((p) => p.status === "pending");
+        if (waiting) navigate(`/pay/${waiting.id}`);
+      })
+      .catch(() => undefined);
+  }, [backend, request?.id, paymentId, config.paymentsMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!request) return null;
   if (request.fileNumber && !paymentId) {
@@ -129,15 +154,19 @@ export default function PayScreen({ paymentId }: { paymentId: string | null }) {
   if (paymentId) return <Waiting paymentId={paymentId} />;
 
   const e164 = normalizePhone(phone);
+  const manual = config.paymentsMode === "manual";
+  const refOk = /^[A-Z0-9]{6,30}$/.test(reference.trim().toUpperCase());
   const pay = async () => {
     setTried(true);
-    if (!accept || (method !== "card" && !e164)) return;
+    if (!accept || (method !== "card" && !e164) || (manual && !refOk)) return;
     setBusy(true);
     setError(null);
     try {
       await backend.addConsent(request.id, "fee_terms", { contentKey: "fee_terms", contentVersion: config.contentVersions[`fee_terms.${lang}`] ?? 1, lang });
-      const r = await backend.startPayment(request.id, method, method === "card" ? null : e164);
+      const r = await backend.startPayment(request.id, method, method === "card" ? null : e164, manual ? reference.trim().toUpperCase() : undefined);
       if (r.blockers?.length) return setBlockers(r.blockers);
+      if (r.error === "reference_used") throw new Error(t("payReferenceUsed"));
+      if (r.error === "invalid_reference") throw new Error(t("payReferenceInvalid"));
       if (r.redirectUrl) {
         location.href = r.redirectUrl;
         return;
@@ -171,14 +200,30 @@ export default function PayScreen({ paymentId }: { paymentId: string | null }) {
         </Check>
         {tried && !accept && <p className="error">{t("ackNeeded")}</p>}
       </div>
+      {manual && (
+        <div className="card accent">
+          <h2>{t("payHowTo")}</h2>
+          <Prose text={c("manual_payment_instructions")} />
+        </div>
+      )}
       <h2>{t("payWith")}</h2>
-      <Choice<PayMethod> label={t("payWith")} value={method} onChange={setMethod} options={METHODS.map((m) => ({ value: m, label: t(`method_${m}`) }))} />
+      <Choice<PayMethod>
+        label={t("payWith")}
+        value={method}
+        onChange={setMethod}
+        options={METHODS.filter((m) => !manual || m !== "card").map((m) => ({ value: m, label: t(`method_${m}`) }))}
+      />
       {method !== "card" && (
-        <Field label={t("payPhone")} error={tried && !e164 ? t("phoneInvalid") : null}>
+        <Field label={manual ? t("payFrom") : t("payPhone")} error={tried && !e164 ? t("phoneInvalid") : null}>
           <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </Field>
       )}
-      {config.sandbox && <p className="small muted">{t("sandboxNote")}</p>}
+      {manual && (
+        <Field label={t("payReference")} hint={t("payReferenceHint")} error={tried && !refOk ? t("payReferenceInvalid") : null}>
+          <input className="input" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={reference} onChange={(e) => setReference(e.target.value.replace(/\s/g, "").toUpperCase())} />
+        </Field>
+      )}
+      {config.sandbox && !manual && <p className="small muted">{t("sandboxNote")}</p>}
       {blockers.length > 0 && (
         <Notice kind="warn">
           <strong>{t("stillMissing")}</strong>
@@ -191,7 +236,7 @@ export default function PayScreen({ paymentId }: { paymentId: string | null }) {
         </Notice>
       )}
       <ErrorText error={error} />
-      <ActionBar onBack={() => navigate("/info/review")} onNext={pay} busy={busy} nextLabel={t("payNow", { amount: fmtNum(config.fee.amount) })} />
+      <ActionBar onBack={() => navigate("/info/review")} onNext={pay} busy={busy} nextLabel={manual ? t("paySubmitRef") : t("payNow", { amount: fmtNum(config.fee.amount) })} />
     </>
   );
 }
