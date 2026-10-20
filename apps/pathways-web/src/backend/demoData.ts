@@ -1,6 +1,7 @@
 // DEMO — not real. Fictional institutions, programmes, fees and rates for
 // reviews, training and automated tests. Never import into production.
 import { DEFAULT_SETTINGS, type MatchSettings, type Programme, type UniversityRecord } from "@tusome/pathways-core";
+import type { StaffScholarship } from "./types.ts";
 
 export const DEMO_SETTINGS: MatchSettings = {
   ...DEFAULT_SETTINGS,
@@ -101,3 +102,14 @@ export const DEMO_PROGRAMMES: Programme[] = progs.map(([id, uni, name, field, le
     ...extra,
   };
 });
+
+const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+
+/** DEMO — fictional scholarships. Real ones are entered and verified by staff. */
+export const DEMO_SCHOLARSHIPS: StaffScholarship[] = [
+  { id: "ds-1", name: "DEMO Western Hills Merit Award", provider: "DEMO Western Hills University", country: "IN", levels: ["bachelor"], fields: [], coverage: "partial", amountText: "Up to 30% of tuition (DEMO)", eligibilitySummary: "ACSEE Division I or II; applied for a bachelor's programme.", deadline: inDays(45), applicationUrl: "https://demo.example/apply", sourceUrl: "https://demo.example/scholarship", lastChecked: "2026-09-20", verified: true, active: true, isDemo: true },
+  { id: "ds-2", name: "DEMO Health Futures Scholarship", provider: "DEMO Foundation", country: "ANY", levels: ["bachelor", "diploma"], fields: ["nursing", "medicine", "pharmacy"], coverage: "full", amountText: "Tuition and a living allowance (DEMO)", eligibilitySummary: "Tanzanian citizens with an offer in a health programme; shows financial need.", deadline: inDays(20), applicationUrl: "https://demo.example/apply", sourceUrl: "https://demo.example/health", lastChecked: "2026-10-01", verified: true, active: true, isDemo: true },
+  { id: "ds-3", name: "DEMO Straits Tech Bursary", provider: "DEMO Straits University College", country: "MY", levels: ["bachelor", "diploma"], fields: ["computing", "data_science"], coverage: "tuition", amountText: "50% tuition, first year (DEMO)", eligibilitySummary: "Strong mathematics results.", deadline: null, applicationUrl: null, sourceUrl: "https://demo.example/tech", lastChecked: "2026-09-10", verified: true, active: true, isDemo: true },
+  { id: "ds-4", name: "DEMO Vistula Excellence Grant", provider: "DEMO Vistula Medical Academy", country: "PL", levels: ["bachelor"], fields: ["medicine"], coverage: "partial", amountText: "EUR 2,000 per year (DEMO)", eligibilitySummary: "Top entrance-exam results.", deadline: inDays(70), applicationUrl: null, sourceUrl: "https://demo.example/vistula", lastChecked: "2026-08-30", verified: true, active: true, isDemo: true },
+  { id: "ds-5", name: "DEMO Unverified Grant (hidden)", provider: "Unknown", country: "IN", levels: [], fields: [], coverage: "full", amountText: "", eligibilitySummary: "", deadline: null, applicationUrl: null, sourceUrl: null, lastChecked: null, verified: false, active: true, isDemo: true },
+];

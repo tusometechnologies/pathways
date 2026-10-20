@@ -2,6 +2,7 @@
 //  - demo.ts: in the browser only, fictional DEMO data, for reviews and tests;
 //  - live.ts: Supabase (auth, Postgres with RLS, storage, Edge Functions).
 import type {
+  Scholarship,
   Consents,
   DocType,
   ExclusionReason,
@@ -32,7 +33,36 @@ export interface PublicConfig {
   whatsapp: string | null;
   /** Payments are simulated (sandbox or demo). */
   sandbox: boolean;
+  freeConsultation: { enabled: boolean; minutes: number };
 }
+
+export interface FreeSlot {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  mode: "online" | "in_person";
+  location: string;
+}
+
+export interface IntroInput {
+  slotId: string;
+  name: string;
+  /** E.164 */
+  phone: string;
+  topic: string;
+  lang: "en" | "sw";
+  consentVersion: number | null;
+}
+
+export interface IntroBooking extends Omit<IntroInput, "slotId"> {
+  id: string;
+  slot: FreeSlot & { counsellorId: string };
+  status: "booked" | "done" | "no_show" | "cancelled";
+  staffNote: string;
+  createdAt: string;
+}
+
+export type StaffScholarship = Scholarship & { verified: boolean; active: boolean };
 
 export type ChosenRank = "1" | "2" | "3" | "tz";
 
@@ -353,6 +383,11 @@ export interface Backend {
   browseProgrammes(): Promise<ListedProgramme[]>;
   /** Anyone, no account needed. */
   requestCallback(c: CallbackInput): Promise<void>;
+  /** Verified scholarships with deadlines not passed. */
+  publicScholarships(): Promise<Scholarship[]>;
+  /** Free first consultation: open times, and booking (one per phone number). */
+  freeSlots(): Promise<FreeSlot[]>;
+  bookIntro(i: IntroInput): Promise<void>;
 
   // Student
   myRequest(): Promise<StudentRequest | null>;
@@ -417,6 +452,10 @@ export interface Backend {
   recordRefund(paymentId: string, note: string): Promise<void>;
   analyticsRows(): Promise<AnalyticsRow[]>;
   callbacks(): Promise<CallbackRequest[]>;
+  introBookings(): Promise<IntroBooking[]>;
+  updateIntro(id: string, patch: { status?: IntroBooking["status"]; staffNote?: string }): Promise<void>;
+  scholarships(): Promise<StaffScholarship[]>;
+  saveScholarship(s: StaffScholarship): Promise<void>;
   updateCallback(id: string, patch: { status?: CallbackRequest["status"]; staffNote?: string }): Promise<void>;
   slots(): Promise<Slot[]>;
   addSlot(s: Omit<Slot, "id" | "booked">): Promise<void>;

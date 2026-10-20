@@ -12,6 +12,8 @@ import {
   settingsFromValue,
   universityFromRow,
   universityToRow,
+  scholarshipFromRow,
+  scholarshipToRow,
   type AnalyticsRow,
   type OfferInfo,
 } from "@tusome/pathways-core";
@@ -181,6 +183,7 @@ export const liveBackend: Backend = {
       maxUploadMb: Number(s.uploads?.max_mb ?? 5),
       whatsapp: (import.meta.env.VITE_TUSOME_WHATSAPP as string) || null,
       sandbox: !!s.channels?.payments_sandbox || (import.meta.env.VITE_PAYMENTS_SANDBOX as string) === "1",
+      freeConsultation: { enabled: !!s.free_consultation?.enabled, minutes: Number(s.free_consultation?.minutes ?? 30) },
     };
   },
   async listedProgrammes(ids) {
@@ -196,6 +199,15 @@ export const liveBackend: Backend = {
     must(await supabase.from("callback_requests").insert({
       name: c.name, phone: c.phone, preferred_time: c.preferredTime, topic: c.topic, lang: c.lang, consent: true, consent_version: c.consentVersion,
     }));
+  },
+  async publicScholarships() {
+    return (must(await supabase.from("listed_scholarships").select("*").order("deadline", { ascending: true, nullsFirst: false })) as Row[]).map(scholarshipFromRow);
+  },
+  async freeSlots() {
+    return (must(await supabase.from("free_slots").select("*").order("starts_at")) as Row[]).map((r) => ({ id: r.id, startsAt: r.starts_at, endsAt: r.ends_at, mode: r.mode, location: r.location }));
+  },
+  async bookIntro(i) {
+    must(await supabase.rpc("book_intro", { slot: i.slotId, p_name: i.name, p_phone: i.phone, p_topic: i.topic, p_lang: i.lang, p_consent: true, p_consent_version: i.consentVersion }));
   },
   async myRequest() {
     const { data: s } = await supabase.auth.getSession();
@@ -476,6 +488,24 @@ export const liveBackend: Backend = {
   },
   async analyticsRows() {
     return must(await supabase.rpc("analytics_rows")) as AnalyticsRow[];
+  },
+  async introBookings() {
+    return (must(await supabase.from("intro_bookings").select("*, consultation_slots(*)").order("created_at", { ascending: false }).limit(300)) as Row[]).map((b) => ({
+      id: b.id, name: b.name, phone: b.phone, topic: b.topic, lang: b.lang, consentVersion: b.consent_version, status: b.status, staffNote: b.staff_note, createdAt: b.created_at,
+      slot: { id: b.slot_id, startsAt: b.consultation_slots?.starts_at, endsAt: b.consultation_slots?.ends_at, mode: b.consultation_slots?.mode, location: b.consultation_slots?.location ?? "", counsellorId: b.consultation_slots?.counsellor_id },
+    }));
+  },
+  async updateIntro(id, p) {
+    const row: Row = { updated_at: new Date().toISOString() };
+    if (p.status) row.status = p.status;
+    if (p.staffNote !== undefined) row.staff_note = p.staffNote;
+    must(await supabase.from("intro_bookings").update(row).eq("id", id));
+  },
+  async scholarships() {
+    return (must(await supabase.from("scholarships").select("*").order("deadline", { ascending: true, nullsFirst: false })) as Row[]).map((r) => ({ ...scholarshipFromRow(r), verified: !!r.verified, active: !!r.active }));
+  },
+  async saveScholarship(x) {
+    must(await supabase.from("scholarships").upsert({ ...scholarshipToRow(x), updated_at: new Date().toISOString() }));
   },
   async callbacks() {
     return (must(await supabase.from("callback_requests").select("*").order("created_at", { ascending: false }).limit(300)) as Row[]).map((c) => ({

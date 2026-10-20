@@ -22,13 +22,15 @@ import {
 } from "@tusome/pathways-core";
 import { store } from "../lib/storage.ts";
 import type { ContentMap } from "../i18n/index.tsx";
-import { DEFAULT_CONTENT, DEFAULT_PROFESSIONS, PUBLIC_PAGE_CONTENT } from "./defaultContent.ts";
-import { DEMO_PROGRAMMES, DEMO_SETTINGS, DEMO_UNIVERSITIES } from "./demoData.ts";
+import { DEFAULT_CONTENT, DEFAULT_PROFESSIONS, PUBLIC_PAGE_CONTENT, SCHOLARSHIP_BOOKING_CONTENT } from "./defaultContent.ts";
+import { DEMO_PROGRAMMES, DEMO_SCHOLARSHIPS, DEMO_SETTINGS, DEMO_UNIVERSITIES } from "./demoData.ts";
 import { completeness, currentConsents, docStatuses, toListed } from "./shared.ts";
 import type {
   Alert,
   Backend,
   CallbackRequest,
+  IntroBooking,
+  StaffScholarship,
   ChangeRequest,
   ConsentEvent,
   Consultation,
@@ -47,6 +49,8 @@ import type {
 interface State {
   v: 1;
   callbacks?: CallbackRequest[];
+  intros?: IntroBooking[];
+  scholarships?: StaffScholarship[];
   myRequestId: string | null;
   linked?: boolean;
   staffId: string | null;
@@ -183,15 +187,19 @@ const initial = (): State => {
       channels: { sms: true, whatsapp: false, email: true },
       retention: { abandoned_months: 12 },
       welfare_keywords: ["unsafe", "sio salama", "abuse", "unyanyasaji", "danger", "hatari"],
+      free_consultation: { enabled: true, minutes: 30 },
     },
-    content: { ...DEFAULT_CONTENT, ...PUBLIC_PAGE_CONTENT },
+    scholarships: DEMO_SCHOLARSHIPS,
+    content: { ...DEFAULT_CONTENT, ...PUBLIC_PAGE_CONTENT, ...SCHOLARSHIP_BOOKING_CONTENT },
     contentVersions: {},
     counters: { "file-2026": 1, "receipt-2026": 1 },
   };
 };
 
 let state: State = store.get<State>(KEY) ?? initial();
-state.content = { ...PUBLIC_PAGE_CONTENT, ...state.content };
+state.content = { ...PUBLIC_PAGE_CONTENT, ...SCHOLARSHIP_BOOKING_CONTENT, ...state.content };
+state.settings.free_consultation ??= { enabled: true, minutes: 30 };
+state.scholarships ??= DEMO_SCHOLARSHIPS;
 const save = () => store.set(KEY, state);
 
 const req = (id: string) => {
@@ -312,6 +320,7 @@ export const demoBackend: Backend = {
       maxUploadMb: (state.settings.uploads as { max_mb: number }).max_mb,
       whatsapp: "+255700000100",
       sandbox: true,
+      freeConsultation: { enabled: !!(state.settings.free_consultation as { enabled?: boolean } | undefined)?.enabled, minutes: Number((state.settings.free_consultation as { minutes?: number } | undefined)?.minutes ?? 30) },
     };
   },
   async listedProgrammes(ids) {
@@ -329,6 +338,32 @@ export const demoBackend: Backend = {
       throw new Error("Too many requests for this number today. We will call you back.");
     list.unshift({ ...c, id: uid(), status: "new", handledBy: null, staffNote: "", createdAt: now() });
     alert("callback", null, `Callback requested by ${c.name} (${c.phone})${c.preferredTime ? `, ${c.preferredTime}` : ""}`);
+    save();
+  },
+  async publicScholarships() {
+    await wait(80);
+    const day = new Date().toISOString().slice(0, 10);
+    return (state.scholarships ?? []).filter((x) => x.verified && x.active && x.sourceUrl && x.lastChecked && (!x.deadline || x.deadline >= day));
+  },
+  async freeSlots() {
+    await wait(80);
+    const fc = state.settings.free_consultation as { enabled?: boolean };
+    if (!fc?.enabled) return [];
+    const soon = new Date(Date.now() + 2 * 3600_000).toISOString();
+    const taken = new Set((state.intros ?? []).filter((b) => b.status !== "cancelled").map((b) => b.slot.id));
+    return state.slots.filter((x) => !x.booked && !taken.has(x.id) && x.startsAt > soon).map(({ id, startsAt, endsAt, mode, location }) => ({ id, startsAt, endsAt, mode, location }));
+  },
+  async bookIntro(i) {
+    await wait(300);
+    if (!(state.settings.free_consultation as { enabled?: boolean })?.enabled) throw new Error("Free consultations are not available at the moment.");
+    const slot = state.slots.find((x) => x.id === i.slotId);
+    const list = (state.intros ??= []);
+    if (!slot || slot.booked || list.some((b) => b.slot.id === i.slotId && b.status !== "cancelled")) throw new Error("This time has just been booked. Please choose another.");
+    if (list.some((b) => b.phone === i.phone && b.status !== "cancelled"))
+      throw new Error("This number already has a free consultation. A counsellor can book another one for you.");
+    list.unshift({ id: uid(), name: i.name, phone: i.phone, topic: i.topic, lang: i.lang, consentVersion: i.consentVersion, status: "booked", staffNote: "", createdAt: now(),
+      slot: { id: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt, mode: slot.mode, location: slot.location, counsellorId: slot.counsellorId } });
+    alert("intro_booked", null, `Free consultation booked by ${i.name} (${i.phone})`);
     save();
   },
   async myRequest() {
@@ -440,7 +475,8 @@ export const demoBackend: Backend = {
     const r = req(id);
     if (!r.fileNumber) throw new Error("Open your file to book consultations");
     const s = state.slots.find((x) => x.id === slotId);
-    if (!s || s.booked) throw new Error("This time has just been booked. Please choose another.");
+    if (!s || s.booked || (state.intros ?? []).some((b) => b.slot.id === slotId && b.status !== "cancelled"))
+      throw new Error("This time has just been booked. Please choose another.");
     s.booked = true;
     state.consultations.push({ id: uid(), requestId: id, slotId, status: "booked", startsAt: s.startsAt, mode: s.mode, location: s.location });
     save();
@@ -735,6 +771,30 @@ export const demoBackend: Backend = {
           },
         };
       });
+  },
+  async introBookings() {
+    requireStaff("admin", "dri", "counsellor");
+    return (state.intros ?? []).map((b) => ({ ...b }));
+  },
+  async updateIntro(id, p) {
+    requireStaff("admin", "dri", "counsellor");
+    const b = (state.intros ?? []).find((x) => x.id === id);
+    if (!b) throw new Error("Not found");
+    Object.assign(b, p);
+    save();
+  },
+  async scholarships() {
+    requireStaff();
+    return (state.scholarships ?? []).map((x) => ({ ...x }));
+  },
+  async saveScholarship(x) {
+    requireStaff("admin", "dri");
+    if (x.verified && (!x.sourceUrl || !x.lastChecked)) throw new Error("A verified scholarship needs a source and a 'last checked' date.");
+    const list = (state.scholarships ??= []);
+    const i = list.findIndex((y) => y.id === x.id);
+    if (i >= 0) list[i] = x;
+    else list.push({ ...x, id: x.id || uid() });
+    save();
   },
   async callbacks() {
     requireStaff("admin", "dri", "counsellor");

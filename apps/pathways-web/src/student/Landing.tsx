@@ -16,7 +16,7 @@ export const resumePath = (r: NonNullable<ReturnType<typeof useApp>["request"]>)
 
 export function Landing() {
   const { t, c } = useI18n();
-  const { request } = useApp();
+  const { request, config } = useApp();
   return (
     <>
       <section className="hero">
@@ -38,6 +38,16 @@ export function Landing() {
           </button>
         </div>
       </section>
+
+      {config.freeConsultation.enabled && (
+        <section className="card accent">
+          <h2>{t("bookTitle")}</h2>
+          <p>{c("free_consultation")}</p>
+          <a className="btn block" href="#/book">
+            {t("bookTitle")}
+          </a>
+        </section>
+      )}
 
       <section className="benefits" aria-label={t("appName")}>
         {(["1", "2", "3"] as const).map((n) => (
@@ -76,8 +86,8 @@ export function Landing() {
           <a className="btn block" href="#/programmes">
             {t("browseTitle")}
           </a>
-          <a className="btn block" href="#/services">
-            {t("servicesTitle")}
+          <a className="btn block" href="#/scholarships">
+            {t("schTitle")}
           </a>
         </div>
       </section>

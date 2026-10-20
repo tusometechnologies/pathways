@@ -74,6 +74,7 @@ const base = "http://localhost:5181/";
   for (const bad of ["not approved", "fee not verified"]) if (body.includes(bad)) errors.push(`unlisted programme shown: ${bad}`);
   if (!body.includes(disc)) errors.push("disclosure missing on results");
   if (!body.includes("Indicative — confirmed in writing")) errors.push("indicative label missing");
+  await page.waitForSelector("text=Scholarships you could apply for", { timeout: 5000 }).catch(() => errors.push("matching scholarships not shown on results"));
   await page.locator(".swipe > .card").first().getByRole("button", { name: "Choose this option" }).click();
   await shot("results-chosen");
   await next();

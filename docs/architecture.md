@@ -11,7 +11,7 @@ Decisions and open items: [decisions.md](decisions.md).
 | `packages/pathways-core` | Matching engine, eligibility, cost, readiness (incl. under-18 rule), CSV import/export, anonymised analytics and register export. Pure TypeScript, unit-tested; used by the web app and the Edge Functions. |
 | `apps/pathways-web/src` | React + TypeScript (Vite) PWA. `student/` = Screens 0–7, `staff/` = dashboard, `backend/` = demo and live (Supabase) implementations of one interface. |
 | `apps/pathways-web/supabase/migrations` | Schema with row-level security, seed (settings, content, professions; no catalogue), storage bucket. |
-| `apps/pathways-web/supabase/tests` | Access-rule tests on plain Postgres (81 checks; `npm run test:db`). |
+| `apps/pathways-web/supabase/tests` | Access-rule tests on plain Postgres (100 checks; `npm run test:db`). |
 | `apps/pathways-web/supabase/functions` | `match`, `pay`, `payment-webhook`, `doc-url`, `notify-dispatch`, `staff-admin` (invitations). |
 
 ## How the rules are enforced
@@ -67,6 +67,8 @@ Anyone can open these without starting a request (menu in the top bar; links in 
 | `#/programmes` (and `#/programmes/<country>`) | All listed programmes with filters (country, level, field) and side-by-side comparison of up to 3. | `listed_programmes` only: approved, fee-verified, with source and check date. Same cost rules as the results cards. |
 | `#/destinations`, `#/destinations/<country>` | One guide per destination. A facts box (number of verified programmes, tuition range, levels, fields, oldest fee-check date) plus a guide text. | Facts are computed from the catalogue (`src/public/facts.ts`); no typed-in statistics. Guide text is staff content `dest.<country>.guide`, seeded with [TO FILL]/[VERIFY] placeholders. |
 | `#/about`, `#/services` | Who we are, how we work, mission, values, commitment; what the service covers. | Staff content `about`, `services` (EN/SW). |
+| `#/scholarships` | Verified scholarships (source, check date, deadline not passed), filterable by country and level. Matching ones (level, field, chosen countries) also appear on the student's results. | `listed_scholarships` view; staff enter them in **Catalogue → Scholarships**. Nothing promised; providers decide. |
+| `#/book` | Free first consultation: choose a time, give name and phone, confirm. One per phone number; an SMS confirmation is queued. | Uses the same consultation times as paid files (`free_slots` view, at least 2 hours and at most 30 days ahead, no counsellor names). Switch on/off and length in **Matching settings**; bookings and outcomes in **Consultation times**. |
 | Footer contact | Office, phone, email, hours. | Staff content `contact` [TO FILL]. |
 | "Need help?" button | WhatsApp with a pre-filled message, call, or a callback request (name, phone, best time, topic, consent). | Callback requests go to `callback_requests` (max 3 per number per day) and raise a staff alert; staff work them in **Staff → Callbacks**. |
 

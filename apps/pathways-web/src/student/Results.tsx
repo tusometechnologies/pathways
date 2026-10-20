@@ -7,6 +7,8 @@ import { navigate } from "../lib/router.ts";
 import { store } from "../lib/storage.ts";
 import { useApp } from "../state.tsx";
 import { ErrorText, Loading, Notice } from "../ui/kit.tsx";
+import { relevantScholarships, type Scholarship, type ScreeningAnswers } from "@tusome/pathways-core";
+import { ScholarshipCard } from "../public/ScholarshipCard.tsx";
 import { LinkContact } from "./LinkContact.tsx";
 import { ProgrammeCard } from "./ProgrammeCard.tsx";
 
@@ -22,6 +24,10 @@ export function Results() {
   const [active, setActive] = useState(0);
   const [asked, setAsked] = useState(false);
   const swipe = useRef<HTMLDivElement>(null);
+  const [scholarships, setScholarships] = useState<Scholarship[]>([]);
+  useEffect(() => {
+    backend.publicScholarships().then(setScholarships).catch(() => setScholarships([]));
+  }, [backend]);
 
   useEffect(() => {
     if (!request) return;
@@ -133,6 +139,28 @@ export function Results() {
           </ul>
         </div>
       )}
+      {(() => {
+        const a = request.answers as ScreeningAnswers;
+        if (!a.studyLevel) return null;
+        const mine = relevantScholarships(a, request.fields, scholarships, new Date());
+        if (!mine.length) return null;
+        return (
+          <section aria-label={t("schForYou")}>
+            <h2>{t("schForYou")}</h2>
+            <p className="small muted">{c("scholarships_note")}</p>
+            <div className="browse-grid">
+              {mine.slice(0, 3).map((s) => (
+                <ScholarshipCard key={s.id} s={s} />
+              ))}
+            </div>
+            {mine.length > 3 && (
+              <a className="btn block" href="#/scholarships">
+                {t("schSeeAll")}
+              </a>
+            )}
+          </section>
+        );
+      })()}
       <LinkContact />
       <p className="small muted">{c("disclosure")}</p>
       {asked && <Notice kind="ok">{t("counsellorRequested")}</Notice>}

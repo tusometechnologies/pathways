@@ -13,3 +13,4 @@ export * from "./csv.ts";
 export * from "./catalogue.ts";
 export * from "./analytics.ts";
 export * from "./db.ts";
+export * from "./scholarships.ts";

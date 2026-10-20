@@ -22,15 +22,18 @@ const SignIn = lazy(() => import("./student/SignIn.tsx"));
 const Staff = lazy(() => import("./staff/StaffApp.tsx"));
 const Browse = lazy(() => import("./public/Browse.tsx"));
 const Destinations = lazy(() => import("./public/Destinations.tsx"));
+const Scholarships = lazy(() => import("./public/Scholarships.tsx"));
+const Book = lazy(() => import("./public/Book.tsx"));
 
 /** Pages anyone can open without starting a request. */
-const PUBLIC = ["/", "/start", "/faq", "/privacy", "/signin", "/about", "/services", "/programmes", "/destinations"];
+const PUBLIC = ["/", "/start", "/faq", "/privacy", "/signin", "/about", "/services", "/programmes", "/destinations", "/scholarships", "/book"];
 const isPublic = (path: string) => PUBLIC.some((p) => path === p || (p.length > 1 && path.startsWith(p + "/")));
 
 const NAV_LINKS = [
   ["/", "nav_home"],
   ["/programmes", "nav_programmes"],
   ["/destinations", "nav_destinations"],
+  ["/scholarships", "nav_scholarships"],
   ["/services", "nav_services"],
   ["/about", "nav_about"],
   ["/faq", "faq"],
@@ -38,6 +41,7 @@ const NAV_LINKS = [
 
 function Menu({ path }: { path: string }) {
   const { t } = useI18n();
+  const { config } = useApp();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   return (
@@ -52,6 +56,7 @@ function Menu({ path }: { path: string }) {
               {t(k)}
             </a>
           ))}
+          {config.freeConsultation.enabled && <a href="#/book">{t("nav_book")}</a>}
           <a className="btn primary" href="#/start">
             {t("nav_start")}
           </a>
@@ -148,6 +153,8 @@ function Routes() {
   else if (path === "/about") screen = <InfoPage contentKey="about" title="aboutTitle" />;
   else if (path === "/services") screen = <InfoPage contentKey="services" title="servicesTitle" />;
   else if (path.startsWith("/programmes")) screen = <Browse key={path} country={path.split("/")[2]} />;
+  else if (path === "/scholarships") screen = <Scholarships />;
+  else if (path === "/book") screen = <Book />;
   else if (path.startsWith("/destinations")) screen = <Destinations key={path} country={path.split("/")[2]} />;
   else screen = <Landing />;
 
@@ -160,7 +167,7 @@ function Routes() {
       </main>
       <Footer />
       {/* Not on the journey screens, where the sticky Next button sits. */}
-      {isPublic(path) && path !== "/start" && path !== "/signin" && <HelpButton />}
+      {isPublic(path) && !["/start", "/signin", "/book"].includes(path) && <HelpButton />}
     </div>
   );
 }

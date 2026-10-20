@@ -91,6 +91,11 @@ export function HelpButton() {
                   {t("callUs")}
                 </a>
               )}
+              {config.freeConsultation.enabled && (
+                <a className="btn block" href="#/book" onClick={() => setOpen(false)}>
+                  {t("bookTitle")}
+                </a>
+              )}
               <button className="btn primary block" onClick={() => setForm(true)}>
                 {t("callMe")}
               </button>

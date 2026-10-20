@@ -2,7 +2,7 @@
 // and consultation times (counsellors manage their own times).
 import { DEFAULT_SETTINGS, validateSettings, type BudgetBand, type ExchangeRate, type MatchSettings, type Profession } from "@tusome/pathways-core";
 import { useEffect, useState } from "react";
-import type { Slot } from "../backend/types.ts";
+import type { IntroBooking, Slot } from "../backend/types.ts";
 import { en } from "../i18n/en.ts";
 import { fmtNum } from "../i18n/index.tsx";
 import { useApp } from "../state.tsx";
@@ -101,10 +101,12 @@ function Settings() {
   const [s, setS] = useState<MatchSettings>(config.settings);
   const [fee, setFee] = useState<{ amount: number; currency: string; validity_months: number | null } | null>(null);
   const [other, setOther] = useState<{ uploads: { max_mb: number }; retention: { abandoned_months: number }; channels: Record<string, boolean>; welfare: string[] } | null>(null);
+  const [free, setFree] = useState<{ enabled: boolean; minutes: number }>({ enabled: true, minutes: 30 });
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
+    backend.getSettings("free_consultation").then((v) => v && setFree(v as { enabled: boolean; minutes: number })).catch(() => undefined);
     Promise.all([backend.getSettings("fee"), backend.getSettings("uploads"), backend.getSettings("retention"), backend.getSettings("channels"), backend.getSettings("welfare_keywords")])
       .then(([f, u, r, c, w]) => {
         setFee((f as typeof fee) ?? { amount: 50000, currency: "TZS", validity_months: null });
@@ -123,6 +125,7 @@ function Settings() {
     try {
       await backend.saveSettings("matching", s);
       if (fee) await backend.saveSettings("fee", fee);
+      await backend.saveSettings("free_consultation", free);
       if (other) {
         await backend.saveSettings("uploads", other.uploads);
         await backend.saveSettings("retention", other.retention);
@@ -214,6 +217,17 @@ function Settings() {
       </section>
 
       <section className="card">
+        <h2>Free first consultation</h2>
+        <Check checked={free.enabled} onChange={(v) => setFree({ ...free, enabled: v })}>
+          Offer one free consultation per phone number, bookable on the public site
+        </Check>
+        <Field label="Length (minutes)">
+          <input className="input" inputMode="numeric" value={free.minutes} onChange={(e) => setFree({ ...free, minutes: Number(e.target.value) || 30 })} />
+        </Field>
+        <p className="small muted">Free bookings use the same consultation times as paid files. Edit the description under Content → "Free consultation".</p>
+      </section>
+
+      <section className="card">
         <h2>Uploads, retention, channels, welfare</h2>
         <div className="grid2">
           <Field label="Maximum upload size (MB)">
@@ -260,6 +274,9 @@ const CONTENT_KEYS = [
   ["about", "About us page"],
   ["services", "Services page"],
   ["contact", "Contact details (footer)"],
+  ["free_consultation", "Free consultation description"],
+  ["scholarships_note", "Scholarships notice"],
+  ["tpl.intro_booked", "SMS: free consultation booked"],
   ["callback_consent", "Callback consent text"],
   ["dest.IN.guide", "Destination guide: India"],
   ["dest.PL.guide", "Destination guide: Poland"],
@@ -343,6 +360,74 @@ function Content() {
   );
 }
 
+function IntroBookings() {
+  const { backend } = useApp();
+  const { staff } = useStaff();
+  const [list, setList] = useState<IntroBooking[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const load = () => backend.introBookings().then(setList).catch(setError);
+  useEffect(() => {
+    load();
+  }, [backend]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list) return error ? <ErrorText error={error} /> : <Loading />;
+  const upcoming = list.filter((b) => b.status === "booked").sort((a, b) => a.slot.startsAt.localeCompare(b.slot.startsAt));
+  const past = list.filter((b) => b.status !== "booked");
+  const name = (id: string) => staff.find((s) => s.id === id)?.name ?? "—";
+  const update = (id: string, p: Parameters<typeof backend.updateIntro>[1]) => backend.updateIntro(id, p).then(load).catch(setError);
+  const row = (b: IntroBooking) => (
+    <tr key={b.id}>
+      <td>
+        {new Date(b.slot.startsAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam", dateStyle: "medium", timeStyle: "short" })} EAT
+        <div className="small muted">
+          {b.slot.mode} · {name(b.slot.counsellorId)}
+        </div>
+      </td>
+      <td>
+        <strong>{b.name}</strong> <span className="pill">{b.lang.toUpperCase()}</span>
+        <div>
+          <a href={`tel:${b.phone}`}>{b.phone}</a>
+        </div>
+        {b.topic && <div className="small">{b.topic}</div>}
+      </td>
+      <td>
+        <select className="input" style={{ minWidth: 130 }} value={b.status} onChange={(e) => update(b.id, { status: e.target.value as IntroBooking["status"] })} aria-label={`Outcome for ${b.name}`}>
+          <option value="booked">Booked</option>
+          <option value="done">Done</option>
+          <option value="no_show">No-show</option>
+          <option value="cancelled">Cancelled (frees the time)</option>
+        </select>
+      </td>
+      <td>
+        <textarea className="input" style={{ minHeight: 56, minWidth: 180 }} defaultValue={b.staffNote} onBlur={(e) => e.target.value !== b.staffNote && update(b.id, { staffNote: e.target.value })} aria-label={`Note for ${b.name}`} />
+      </td>
+    </tr>
+  );
+  const head = (
+    <thead>
+      <tr>
+        <th>When</th>
+        <th>Who</th>
+        <th>Outcome</th>
+        <th>Note</th>
+      </tr>
+    </thead>
+  );
+  return (
+    <section className="card">
+      <h2>Free first consultations ({upcoming.length} upcoming)</h2>
+      <p className="small muted">Booked from the public site, one per phone number. After the session, record the outcome; if the person wants to continue, ask them to start their request so their answers are saved.</p>
+      <ErrorText error={error} />
+      {upcoming.length === 0 ? <p className="muted">No upcoming free consultations.</p> : <div className="table-wrap"><table>{head}<tbody>{upcoming.map(row)}</tbody></table></div>}
+      {past.length > 0 && (
+        <details>
+          <summary>Past and cancelled ({past.length})</summary>
+          <div className="table-wrap"><table>{head}<tbody>{past.map(row)}</tbody></table></div>
+        </details>
+      )}
+    </section>
+  );
+}
+
 function Slots() {
   const { backend } = useApp();
   const { me, staff } = useStaff();
@@ -367,6 +452,7 @@ function Slots() {
   return (
     <>
       <h1>Consultation times</h1>
+      <IntroBookings />
       <div className="card">
         <div className="grid2">
           <Field label="Date">

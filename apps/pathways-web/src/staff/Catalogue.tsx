@@ -18,6 +18,7 @@ import { downloadText } from "../lib/download.ts";
 import { fmtNum } from "../i18n/index.tsx";
 import { useApp } from "../state.tsx";
 import { Check, ErrorText, Field, Loading, Notice } from "../ui/kit.tsx";
+import ScholarshipsAdmin from "./ScholarshipsAdmin.tsx";
 import { useStaff } from "./StaffApp.tsx";
 
 const blankUni = (): UniversityRecord => ({
@@ -235,7 +236,7 @@ export default function Catalogue() {
   const { backend, config } = useApp();
   const { me } = useStaff();
   const canEdit = me.role === "admin" || me.role === "dri";
-  const [tab, setTab] = useState<"programmes" | "universities">("programmes");
+  const [tab, setTab] = useState<"programmes" | "universities" | "scholarships">("programmes");
   const [unis, setUnis] = useState<UniversityRecord[] | null>(null);
   const [progs, setProgs] = useState<Programme[] | null>(null);
   const [editU, setEditU] = useState<UniversityRecord | null>(null);
@@ -267,11 +268,16 @@ export default function Catalogue() {
         <button className="btn small" role="tab" aria-selected={tab === "universities"} onClick={() => setTab("universities")}>
           Universities ({unis.length})
         </button>
+        <button className="btn small" role="tab" aria-selected={tab === "scholarships"} onClick={() => setTab("scholarships")}>
+          Scholarships
+        </button>
         <input className="input" style={{ maxWidth: 260 }} placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter" />
       </div>
       <ErrorText error={error} />
 
-      {tab === "universities" ? (
+      {tab === "scholarships" ? (
+        <ScholarshipsAdmin canEdit={canEdit} />
+      ) : tab === "universities" ? (
         <>
           {editU && <UniversityForm value={editU} onSave={(u) => save(() => backend.saveUniversity(u))} onCancel={() => setEditU(null)} />}
           <div className="row" style={{ margin: "12px 0" }}>

@@ -310,4 +310,66 @@ select pg_temp.act('00000000-0000-0000-0000-0000000000f1', 'aal2');
 select pg_temp.expect((select count(*) from public.callback_requests) = 0, 'Finance does not see callback requests');
 select pg_temp.reset();
 
+-- ---------------------------------------------------------------- scholarships
+select pg_temp.act('00000000-0000-0000-0000-0000000000ad', 'aal2');
+insert into public.scholarships (name, country, levels, coverage, source_url, last_checked, verified, deadline) values
+  ('DEMO Open Award', 'IN', '{bachelor}', 'full', 'https://example.test/s1', '2026-09-01', true, current_date + 60),
+  ('DEMO Unverified Award', 'IN', '{bachelor}', 'full', null, null, false, null),
+  ('DEMO Expired Award', 'PL', '{master}', 'tuition', 'https://example.test/s3', '2026-01-01', true, current_date - 1);
+select pg_temp.expect(pg_temp.fails($$insert into public.scholarships (name, country, coverage, verified) values ('X', 'IN', 'full', true)$$),
+  'a verified scholarship needs a source and a check date');
+select pg_temp.reset();
+set role anon;
+select pg_temp.expect((select array_agg(name) from public.listed_scholarships) = array['DEMO Open Award'],
+  'the public sees only verified scholarships whose deadline has not passed');
+select pg_temp.expect(pg_temp.fails('select * from public.scholarships'), 'the public cannot read the scholarship table');
+reset role;
+select pg_temp.act('00000000-0000-0000-0000-0000000000c1', 'aal2');
+select pg_temp.expect(pg_temp.fails($$insert into public.scholarships (name, country, coverage) values ('X', 'IN', 'full')$$),
+  'counsellors cannot edit scholarships');
+select pg_temp.reset();
+
+-- ---------------------------------------------------------------- free first consultation
+insert into public.consultation_slots (id, counsellor_id, starts_at, ends_at, mode) values
+  ('50000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-0000000000c1', now() + interval '3 days', now() + interval '3 days 30 minutes', 'online'),
+  ('50000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-0000000000c1', now() + interval '4 days', now() + interval '4 days 30 minutes', 'in_person'),
+  ('50000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-0000000000c1', now() + interval '1 hour', now() + interval '90 minutes', 'online');
+set role anon;
+select pg_temp.expect((select count(*) from public.free_slots where id::text like '50000000-0000-0000-0000-00000000001%') = 2,
+  'the public sees free times at least 2 hours ahead');
+select pg_temp.expect(not exists (select 1 from information_schema.columns where table_name = 'free_slots' and column_name = 'counsellor_id'),
+  'free times do not reveal counsellors');
+select public.book_intro('50000000-0000-0000-0000-000000000011', 'Test Parent', '+255712000088', 'Nursing', 'sw', true, 1);
+select pg_temp.expect(pg_temp.fails($$select public.book_intro('50000000-0000-0000-0000-000000000012', 'Test Parent', '+255712000088', '', 'sw', true, 1)$$),
+  'one free consultation per phone number');
+select pg_temp.expect(pg_temp.fails($$select public.book_intro('50000000-0000-0000-0000-000000000011', 'Other Person', '+255712000089', '', 'sw', true, 1)$$),
+  'a booked time cannot be booked again');
+select pg_temp.expect(pg_temp.fails($$select public.book_intro('50000000-0000-0000-0000-000000000012', 'Other Person', '+255712000089', '', 'sw', false, 1)$$),
+  'booking needs consent');
+select pg_temp.expect(pg_temp.fails($$select public.book_intro('50000000-0000-0000-0000-000000000013', 'Other Person', '+255712000089', '', 'sw', true, 1)$$),
+  'times less than 2 hours away cannot be booked');
+select pg_temp.expect(pg_temp.fails('select * from public.intro_bookings'), 'the public cannot read bookings');
+reset role;
+select pg_temp.expect((select count(*) from public.open_slots where id = '50000000-0000-0000-0000-000000000011') = 0, 'a free booking takes the time off the open list');
+select pg_temp.expect((select count(*) from public.staff_alerts where kind = 'intro_booked') = 1, 'staff are alerted about a free booking');
+select pg_temp.expect((select count(*) from public.notifications where template = 'intro_booked') = 1, 'the booking confirmation is queued by SMS');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.expect(pg_temp.fails($$select public.book_consultation('30000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000011')$$),
+  'a paid consultation cannot take a time held by a free booking');
+select pg_temp.reset();
+update public.settings set value = '{"enabled": false, "minutes": 30}' where key = 'free_consultation';
+set role anon;
+select pg_temp.expect((select count(*) from public.free_slots) = 0, 'switching free consultations off hides the times');
+select pg_temp.expect(pg_temp.fails($$select public.book_intro('50000000-0000-0000-0000-000000000012', 'Other Person', '+255712000089', '', 'sw', true, 1)$$),
+  'switching free consultations off stops bookings');
+reset role;
+update public.settings set value = '{"enabled": true, "minutes": 30}' where key = 'free_consultation';
+select pg_temp.act('00000000-0000-0000-0000-0000000000c2', 'aal2');
+select pg_temp.expect((select count(*) from public.intro_bookings) = 0, 'a deactivated counsellor does not see bookings');
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000c1', 'aal2');
+update public.intro_bookings set status = 'done', staff_note = 'Talked about nursing in India';
+select pg_temp.expect((select status from public.intro_bookings) = 'done', 'counsellors record the outcome of a free consultation');
+select pg_temp.reset();
+
 select 'all access checks passed' as result;
