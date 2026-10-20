@@ -22,12 +22,13 @@ import {
 } from "@tusome/pathways-core";
 import { store } from "../lib/storage.ts";
 import type { ContentMap } from "../i18n/index.tsx";
-import { DEFAULT_CONTENT, DEFAULT_PROFESSIONS } from "./defaultContent.ts";
+import { DEFAULT_CONTENT, DEFAULT_PROFESSIONS, PUBLIC_PAGE_CONTENT } from "./defaultContent.ts";
 import { DEMO_PROGRAMMES, DEMO_SETTINGS, DEMO_UNIVERSITIES } from "./demoData.ts";
 import { completeness, currentConsents, docStatuses, toListed } from "./shared.ts";
 import type {
   Alert,
   Backend,
+  CallbackRequest,
   ChangeRequest,
   ConsentEvent,
   Consultation,
@@ -45,6 +46,7 @@ import type {
 
 interface State {
   v: 1;
+  callbacks?: CallbackRequest[];
   myRequestId: string | null;
   linked?: boolean;
   staffId: string | null;
@@ -182,13 +184,14 @@ const initial = (): State => {
       retention: { abandoned_months: 12 },
       welfare_keywords: ["unsafe", "sio salama", "abuse", "unyanyasaji", "danger", "hatari"],
     },
-    content: DEFAULT_CONTENT,
+    content: { ...DEFAULT_CONTENT, ...PUBLIC_PAGE_CONTENT },
     contentVersions: {},
     counters: { "file-2026": 1, "receipt-2026": 1 },
   };
 };
 
 let state: State = store.get<State>(KEY) ?? initial();
+state.content = { ...PUBLIC_PAGE_CONTENT, ...state.content };
 const save = () => store.set(KEY, state);
 
 const req = (id: string) => {
@@ -315,6 +318,19 @@ export const demoBackend: Backend = {
     return listed().filter((p) => ids.includes(p.id));
   },
 
+  async browseProgrammes() {
+    await wait(80);
+    return listed();
+  },
+  async requestCallback(c) {
+    await wait(300);
+    const list = (state.callbacks ??= []);
+    if (list.filter((x) => x.phone === c.phone && x.createdAt > new Date(Date.now() - 864e5).toISOString()).length >= 3)
+      throw new Error("Too many requests for this number today. We will call you back.");
+    list.unshift({ ...c, id: uid(), status: "new", handledBy: null, staffNote: "", createdAt: now() });
+    alert("callback", null, `Callback requested by ${c.name} (${c.phone})${c.preferredTime ? `, ${c.preferredTime}` : ""}`);
+    save();
+  },
   async myRequest() {
     await wait(50);
     return state.myRequestId ? state.requests.find((r) => r.id === state.myRequestId) ?? null : null;
@@ -719,6 +735,18 @@ export const demoBackend: Backend = {
           },
         };
       });
+  },
+  async callbacks() {
+    requireStaff("admin", "dri", "counsellor");
+    return (state.callbacks ?? []).map((c) => ({ ...c }));
+  },
+  async updateCallback(id, p) {
+    const me = requireStaff("admin", "dri", "counsellor");
+    const c = (state.callbacks ?? []).find((x) => x.id === id);
+    if (!c) throw new Error("Not found");
+    if (p.status && p.status !== c.status && !c.handledBy) c.handledBy = me.id;
+    Object.assign(c, p);
+    save();
   },
   async slots() {
     requireStaff();

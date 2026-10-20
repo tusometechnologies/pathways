@@ -114,7 +114,20 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "warn" | "
   );
 }
 
-/** Very small Markdown subset for staff-edited texts: "## heading" and paragraphs. */
+/** Very small Markdown subset for staff-edited texts: "## heading", "- list item" and paragraphs. */
+const Block = ({ text }: { text: string }) => {
+  const lines = text.split("\n");
+  if (lines.every((l) => l.startsWith("- ")))
+    return (
+      <ul>
+        {lines.map((l, i) => (
+          <li key={i}>{l.slice(2)}</li>
+        ))}
+      </ul>
+    );
+  return <p>{text}</p>;
+};
+
 export function Prose({ text }: { text: string }) {
   return (
     <div className="prose">
@@ -124,11 +137,11 @@ export function Prose({ text }: { text: string }) {
           return (
             <div key={i}>
               <h2>{h.slice(3)}</h2>
-              {rest.length > 0 && <p>{rest.join("\n")}</p>}
+              {rest.length > 0 && <Block text={rest.join("\n")} />}
             </div>
           );
         }
-        return <p key={i}>{block}</p>;
+        return <Block key={i} text={block} />;
       })}
     </div>
   );

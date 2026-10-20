@@ -11,7 +11,7 @@ Decisions and open items: [decisions.md](decisions.md).
 | `packages/pathways-core` | Matching engine, eligibility, cost, readiness (incl. under-18 rule), CSV import/export, anonymised analytics and register export. Pure TypeScript, unit-tested; used by the web app and the Edge Functions. |
 | `apps/pathways-web/src` | React + TypeScript (Vite) PWA. `student/` = Screens 0–7, `staff/` = dashboard, `backend/` = demo and live (Supabase) implementations of one interface. |
 | `apps/pathways-web/supabase/migrations` | Schema with row-level security, seed (settings, content, professions; no catalogue), storage bucket. |
-| `apps/pathways-web/supabase/tests` | Access-rule tests on plain Postgres (72 checks; `npm run test:db`). |
+| `apps/pathways-web/supabase/tests` | Access-rule tests on plain Postgres (81 checks; `npm run test:db`). |
 | `apps/pathways-web/supabase/functions` | `match`, `pay`, `payment-webhook`, `doc-url`, `notify-dispatch`, `staff-admin` (invitations). |
 
 ## How the rules are enforced
@@ -57,3 +57,17 @@ Admins manage staff from the **Staff** tab: invite by email with a role, change 
 - The invitee follows the email link, chooses a password (at least 10 characters with letters and numbers), signs in and sets up an authenticator app.
 - The database keeps at least one active Admin; nobody can change their own role or deactivate themselves from the page.
 - Deactivation removes access at once (every access rule checks `active`). People are deactivated, never deleted, so the audit log keeps who did what.
+
+## Public pages
+
+Anyone can open these without starting a request (menu in the top bar; links in the footer):
+
+| Page | What it shows | Where the content comes from |
+|---|---|---|
+| `#/programmes` (and `#/programmes/<country>`) | All listed programmes with filters (country, level, field) and side-by-side comparison of up to 3. | `listed_programmes` only: approved, fee-verified, with source and check date. Same cost rules as the results cards. |
+| `#/destinations`, `#/destinations/<country>` | One guide per destination. A facts box (number of verified programmes, tuition range, levels, fields, oldest fee-check date) plus a guide text. | Facts are computed from the catalogue (`src/public/facts.ts`); no typed-in statistics. Guide text is staff content `dest.<country>.guide`, seeded with [TO FILL]/[VERIFY] placeholders. |
+| `#/about`, `#/services` | Who we are, how we work, mission, values, commitment; what the service covers. | Staff content `about`, `services` (EN/SW). |
+| Footer contact | Office, phone, email, hours. | Staff content `contact` [TO FILL]. |
+| "Need help?" button | WhatsApp with a pre-filled message, call, or a callback request (name, phone, best time, topic, consent). | Callback requests go to `callback_requests` (max 3 per number per day) and raise a staff alert; staff work them in **Staff → Callbacks**. |
+
+Structure and ideas were adapted from TUSOME's earlier study-abroad site; all wording is TUSOME Pathways content, and its statistics, testimonials and urgency messages were deliberately not carried over (rules 2 and 3).

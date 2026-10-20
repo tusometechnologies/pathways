@@ -287,4 +287,27 @@ select pg_temp.expect(pg_temp.fails($$update public.staff set role = 'admin' whe
   'a counsellor cannot make themselves Admin');
 select pg_temp.reset();
 
+-- ---------------------------------------------------------------- callbacks and public pages
+set role anon;
+insert into public.callback_requests (name, phone, preferred_time, consent) values ('Test Parent', '+255712000077', 'Evening', true);
+select pg_temp.expect(pg_temp.fails($$insert into public.callback_requests (name, phone, consent) values ('X Y', '+255712000078', false)$$),
+  'a callback needs consent');
+select pg_temp.expect(pg_temp.fails($$insert into public.callback_requests (name, phone, consent, status) values ('X Y', '+255712000078', true, 'closed')$$),
+  'the public cannot set a callback status');
+select pg_temp.expect(pg_temp.fails('select * from public.callback_requests'), 'the public cannot read callback requests');
+insert into public.callback_requests (name, phone, consent) values ('Test Parent', '+255712000077', true), ('Test Parent', '+255712000077', true);
+select pg_temp.expect(pg_temp.fails($$insert into public.callback_requests (name, phone, consent) values ('Test Parent', '+255712000077', true)$$),
+  'at most 3 callback requests per number per day');
+select pg_temp.expect((select count(*) from public.content where key like 'dest.%.guide') = 12, 'destination guides exist in EN and SW');
+reset role;
+select pg_temp.expect((select count(*) from public.staff_alerts where kind = 'callback') = 3, 'each callback request alerts staff');
+select pg_temp.act('00000000-0000-0000-0000-0000000000c1', 'aal2');
+select pg_temp.expect((select count(*) from public.callback_requests) = 3, 'counsellors see callback requests');
+update public.callback_requests set status = 'contacted' where phone = '+255712000077';
+select pg_temp.expect((select bool_and(handled_by = '00000000-0000-0000-0000-0000000000c1') from public.callback_requests), 'the handler is recorded');
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1', 'aal2');
+select pg_temp.expect((select count(*) from public.callback_requests) = 0, 'Finance does not see callback requests');
+select pg_temp.reset();
+
 select 'all access checks passed' as result;

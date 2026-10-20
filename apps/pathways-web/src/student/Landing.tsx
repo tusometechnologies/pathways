@@ -1,3 +1,4 @@
+import { DESTINATIONS } from "@tusome/pathways-core";
 import { useI18n, type Key } from "../i18n/index.tsx";
 import { navigate } from "../lib/router.ts";
 import { useApp } from "../state.tsx";
@@ -63,6 +64,25 @@ export function Landing() {
       </section>
 
       <section className="card">
+        <h2>{t("destTitle")}</h2>
+        <div className="chips">
+          {DESTINATIONS.map((d) => (
+            <a key={d} className="chip" href={`#/destinations/${d}`}>
+              {t(`country_${d}` as Key)}
+            </a>
+          ))}
+        </div>
+        <div className="grid2">
+          <a className="btn block" href="#/programmes">
+            {t("browseTitle")}
+          </a>
+          <a className="btn block" href="#/services">
+            {t("servicesTitle")}
+          </a>
+        </div>
+      </section>
+
+      <section className="card">
         <h2>{t("disclosureTitle")}</h2>
         <p>{c("disclosure")}</p>
         <p>
@@ -79,9 +99,15 @@ export function InfoPage({ contentKey, title }: { contentKey: string; title: Key
     <article className="card">
       <h1>{t(title)}</h1>
       <Prose text={c(contentKey)} />
-      <button className="btn" onClick={() => history.back()}>
-        {t("back")}
-      </button>
+      {contentKey === "about" || contentKey === "services" ? (
+        <a className="btn primary block" href="#/start">
+          {t("findMyMatch")}
+        </a>
+      ) : (
+        <button className="btn" onClick={() => history.back()}>
+          {t("back")}
+        </button>
+      )}
     </article>
   );
 }

@@ -9,4 +9,5 @@ psql -q -v ON_ERROR_STOP=1 \
   -f migrations/20261015000100_pathways_seed.sql \
   -f migrations/20261016000000_pathways_notifications.sql \
   -f migrations/20261017000000_pathways_staff_admin.sql \
+  -f migrations/20261020000000_pathways_public_pages.sql \
   -f tests/access_test.sql

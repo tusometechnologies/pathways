@@ -188,6 +188,15 @@ export const liveBackend: Backend = {
     return (must(await supabase.from("listed_programmes").select("*").in("id", ids)) as Row[]).map(listedFromRow);
   },
 
+  async browseProgrammes() {
+    return (must(await supabase.from("listed_programmes").select("*").order("name")) as Row[]).map(listedFromRow);
+  },
+  async requestCallback(c) {
+    // Insert only: the public may not read callback requests back.
+    must(await supabase.from("callback_requests").insert({
+      name: c.name, phone: c.phone, preferred_time: c.preferredTime, topic: c.topic, lang: c.lang, consent: true, consent_version: c.consentVersion,
+    }));
+  },
   async myRequest() {
     const { data: s } = await supabase.auth.getSession();
     if (!s.session) return null;
@@ -467,6 +476,18 @@ export const liveBackend: Backend = {
   },
   async analyticsRows() {
     return must(await supabase.rpc("analytics_rows")) as AnalyticsRow[];
+  },
+  async callbacks() {
+    return (must(await supabase.from("callback_requests").select("*").order("created_at", { ascending: false }).limit(300)) as Row[]).map((c) => ({
+      id: c.id, name: c.name, phone: c.phone, preferredTime: c.preferred_time, topic: c.topic, lang: c.lang, consentVersion: c.consent_version,
+      status: c.status, handledBy: c.handled_by, staffNote: c.staff_note, createdAt: c.created_at,
+    }));
+  },
+  async updateCallback(id, p) {
+    const row: Row = {};
+    if (p.status) row.status = p.status;
+    if (p.staffNote !== undefined) row.staff_note = p.staffNote;
+    must(await supabase.from("callback_requests").update(row).eq("id", id));
   },
   async slots() {
     return (must(await supabase.from("consultation_slots").select("*, consultations(id)").order("starts_at")) as Row[]).map((s) => ({ id: s.id, counsellorId: s.counsellor_id, startsAt: s.starts_at, endsAt: s.ends_at, mode: s.mode, location: s.location, booked: (s.consultations ?? []).length > 0 }));

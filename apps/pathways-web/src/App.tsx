@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { HelpButton } from "./public/HelpButton.tsx";
+import { Prose } from "./ui/kit.tsx";
 import { isLive, loadBackend } from "./backend/index.ts";
 import type { Backend, PublicConfig } from "./backend/types.ts";
 import { I18nProvider, useI18n } from "./i18n/index.tsx";
@@ -18,8 +20,48 @@ const PayScreen = lazy(() => import("./student/Pay.tsx"));
 const FileScreen = lazy(() => import("./student/FileDashboard.tsx"));
 const SignIn = lazy(() => import("./student/SignIn.tsx"));
 const Staff = lazy(() => import("./staff/StaffApp.tsx"));
+const Browse = lazy(() => import("./public/Browse.tsx"));
+const Destinations = lazy(() => import("./public/Destinations.tsx"));
 
-function TopBar() {
+/** Pages anyone can open without starting a request. */
+const PUBLIC = ["/", "/start", "/faq", "/privacy", "/signin", "/about", "/services", "/programmes", "/destinations"];
+const isPublic = (path: string) => PUBLIC.some((p) => path === p || (p.length > 1 && path.startsWith(p + "/")));
+
+const NAV_LINKS = [
+  ["/", "nav_home"],
+  ["/programmes", "nav_programmes"],
+  ["/destinations", "nav_destinations"],
+  ["/services", "nav_services"],
+  ["/about", "nav_about"],
+  ["/faq", "faq"],
+] as const;
+
+function Menu({ path }: { path: string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  return (
+    <>
+      <button className="btn small" aria-label={t("menu")} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>
+        {open ? "✕" : "☰"} <span className="menu-label">{t("menu")}</span>
+      </button>
+      {open && (
+        <nav id="site-menu" className="site-menu" aria-label={t("menu")}>
+          {NAV_LINKS.map(([href, k]) => (
+            <a key={href} href={`#${href}`} aria-current={path === href || (href !== "/" && path.startsWith(href)) ? "page" : undefined}>
+              {t(k)}
+            </a>
+          ))}
+          <a className="btn primary" href="#/start">
+            {t("nav_start")}
+          </a>
+        </nav>
+      )}
+    </>
+  );
+}
+
+function TopBar({ path }: { path: string }) {
   const { t, lang, setLang } = useI18n();
   const { request } = useApp();
   return (
@@ -42,6 +84,7 @@ function TopBar() {
         <button className="btn small" onClick={() => setLang(lang === "en" ? "sw" : "en")} lang={lang === "en" ? "sw" : "en"}>
           {t("langToggle")}
         </button>
+        <Menu path={path} />
       </div>
     </header>
   );
@@ -54,9 +97,20 @@ function Footer() {
       <p>
         <strong>{t("disclosureTitle")}:</strong> {c("disclosure")}
       </p>
-      <p>
-        <a href="#/faq">{t("faq")}</a> · <a href="#/privacy">{t("privacy")}</a>
-      </p>
+      <nav className="footer-links" aria-label={t("menu")}>
+        {NAV_LINKS.map(([href, k]) => (
+          <a key={href} href={`#${href}`}>
+            {t(k)}
+          </a>
+        ))}
+        <a href="#/privacy">{t("privacy")}</a>
+      </nav>
+      {c("contact") && (
+        <div className="footer-contact">
+          <strong>{t("contactUsTitle")}</strong>
+          <Prose text={c("contact")} />
+        </div>
+      )}
       <p>
         {t("footerRights")} · {t("tagline")}
       </p>
@@ -73,8 +127,7 @@ function Routes() {
   if (path.startsWith("/staff")) return <Staff path={path} />;
 
   // The journey needs a request; send people back to the start if there is none.
-  const needsRequest = !["/", "/start", "/faq", "/privacy", "/signin"].includes(path);
-  if (needsRequest && !request) {
+  if (!isPublic(path) && !request) {
     setTimeout(() => navigate("/"), 0);
     return null;
   }
@@ -92,16 +145,22 @@ function Routes() {
   else if (path === "/signin") screen = <SignIn />;
   else if (path === "/faq") screen = <InfoPage contentKey="faq" title="faq" />;
   else if (path === "/privacy") screen = <InfoPage contentKey="privacy" title="privacy" />;
+  else if (path === "/about") screen = <InfoPage contentKey="about" title="aboutTitle" />;
+  else if (path === "/services") screen = <InfoPage contentKey="services" title="servicesTitle" />;
+  else if (path.startsWith("/programmes")) screen = <Browse key={path} country={path.split("/")[2]} />;
+  else if (path.startsWith("/destinations")) screen = <Destinations key={path} country={path.split("/")[2]} />;
   else screen = <Landing />;
 
   return (
     <div className="shell">
       {!online && <div className="banner offline">{t("offline")}</div>}
-      <TopBar />
+      <TopBar path={path} />
       <main className="main" id="main">
         <Suspense fallback={<Loading />}>{screen}</Suspense>
       </main>
       <Footer />
+      {/* Not on the journey screens, where the sticky Next button sits. */}
+      {isPublic(path) && path !== "/start" && path !== "/signin" && <HelpButton />}
     </div>
   );
 }

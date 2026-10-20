@@ -215,6 +215,24 @@ export interface ConsentEvent {
   createdAt: string;
 }
 
+export interface CallbackInput {
+  name: string;
+  /** E.164 */
+  phone: string;
+  preferredTime: string;
+  topic: string;
+  lang: "en" | "sw";
+  consentVersion: number | null;
+}
+
+export interface CallbackRequest extends CallbackInput {
+  id: string;
+  status: "new" | "contacted" | "closed";
+  handledBy: string | null;
+  staffNote: string;
+  createdAt: string;
+}
+
 export interface StudentFileDetail {
   request: StudentRequest;
   personal: OfferInfo;
@@ -331,6 +349,10 @@ export interface Backend {
   mode: "demo" | "live";
   getPublicConfig(): Promise<PublicConfig>;
   listedProgrammes(ids: string[]): Promise<ListedProgramme[]>;
+  /** Every listed (approved, fee-verified) programme, for the public browse and destination pages. */
+  browseProgrammes(): Promise<ListedProgramme[]>;
+  /** Anyone, no account needed. */
+  requestCallback(c: CallbackInput): Promise<void>;
 
   // Student
   myRequest(): Promise<StudentRequest | null>;
@@ -394,6 +416,8 @@ export interface Backend {
   financePayments(): Promise<FinancePayment[]>;
   recordRefund(paymentId: string, note: string): Promise<void>;
   analyticsRows(): Promise<AnalyticsRow[]>;
+  callbacks(): Promise<CallbackRequest[]>;
+  updateCallback(id: string, patch: { status?: CallbackRequest["status"]; staffNote?: string }): Promise<void>;
   slots(): Promise<Slot[]>;
   addSlot(s: Omit<Slot, "id" | "booked">): Promise<void>;
   removeSlot(id: string): Promise<void>;

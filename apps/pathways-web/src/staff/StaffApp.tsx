@@ -14,6 +14,7 @@ const Admin = lazy(() => import("./Admin.tsx"));
 const Finance = lazy(() => import("./Finance.tsx"));
 const Analytics = lazy(() => import("./Analytics.tsx"));
 const StaffAdmin = lazy(() => import("./StaffAdmin.tsx"));
+const Callbacks = lazy(() => import("./Callbacks.tsx"));
 
 const StaffCtx = createContext<{ me: StaffUser; staff: StaffUser[] } | null>(null);
 export const useStaff = () => useContext(StaffCtx)!;
@@ -21,6 +22,7 @@ export const useStaff = () => useContext(StaffCtx)!;
 const NAV: { path: string; label: string; roles: StaffRole[] }[] = [
   { path: "/staff/inbox", label: "Requests", roles: ["admin", "dri", "counsellor"] },
   { path: "/staff/alerts", label: "Alerts", roles: ["admin", "dri", "counsellor"] },
+  { path: "/staff/callbacks", label: "Callbacks", roles: ["admin", "dri", "counsellor"] },
   { path: "/staff/catalogue", label: "Catalogue", roles: ["admin", "dri", "counsellor"] },
   { path: "/staff/professions", label: "Professions", roles: ["admin", "dri"] },
   { path: "/staff/slots", label: "Consultation times", roles: ["admin", "dri", "counsellor"] },
@@ -189,6 +191,7 @@ export default function StaffApp({ path }: { path: string }) {
   else if (section === "payments") content = <Finance />;
   else if (section === "analytics") content = <Analytics />;
   else if (section === "team") content = <StaffAdmin />;
+  else if (section === "callbacks") content = <Callbacks />;
   else content = <p>Not found.</p>;
 
   return (
