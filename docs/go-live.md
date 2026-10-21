@@ -27,6 +27,12 @@ Project `veuuahbcfzwcnzmknseh` (`https://veuuahbcfzwcnzmknseh.supabase.co`) exis
 
 **Hosting: Vercel** (connected to GitHub; `https://pathways-blue-ten.vercel.app`). Vercel builds the site itself, so it needs its own settings: Vercel → project → **Settings → Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (same values as the GitHub secrets; `VITE_TUSOME_WHATSAPP` when known) for Production and Preview, then **Deployments → Redeploy**. Without them every page shows "Site not configured". Security headers come from `vercel.json` (kept in the repository root and in `apps/pathways-web`, whichever is Vercel's Root Directory). Add `PATHWAYS_APP_URL=https://pathways-blue-ten.vercel.app` to the GitHub environment secrets and the same address in Supabase → Authentication → URL Configuration (Site URL, and `https://pathways-blue-ten.vercel.app/**` as a Redirect URL).
 
+**Moving to the TUSOME domain** (e.g. `https://pathways.<tusome domain>`). Nothing in Vercel's Supabase variables changes. Change only the app address:
+1. Vercel → Settings → Domains: add the domain (DNS record as Vercel shows), make it the primary domain so `pathways-blue-ten.vercel.app` redirects to it.
+2. Supabase → Authentication → URL Configuration: Site URL = the domain; add `https://<domain>/**` to Redirect URLs (keep the vercel.app entry until the switch is finished).
+3. GitHub → Environments → production: `PATHWAYS_APP_URL` = the domain; `PATHWAYS_ALLOWED_ORIGINS` = `https://<domain>,https://pathways-blue-ten.vercel.app` (both, so nothing breaks during the switch). Run **Deploy** once.
+Switch before the public launch: students' saved progress and the installed app are tied to the address.
+
 Still to come (as agreed): Beem SMS and the TUSOME domain, then the content and catalogue in section 3.
 
 ## 1. Accounts and decisions (management)

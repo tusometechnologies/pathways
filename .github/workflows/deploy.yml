@@ -4,7 +4,10 @@ name: Deploy
 # Secrets on the matching GitHub environment (Settings → Environments):
 #   required: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD,
 #             VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
-#   optional until available: PATHWAYS_APP_URL, VITE_TUSOME_WHATSAPP,
+#   optional until available: PATHWAYS_APP_URL (the main app address, used in
+#             invitation and SMS links), PATHWAYS_ALLOWED_ORIGINS (comma-separated
+#             app addresses allowed to call the functions; default PATHWAYS_APP_URL),
+#             VITE_TUSOME_WHATSAPP,
 #             BEEM_API_KEY, BEEM_SECRET_KEY, BEEM_SENDER_ID
 # Missing optional secrets are skipped; add them and run the workflow again.
 # The web build is uploaded as an artifact for the chosen static host
@@ -48,6 +51,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           APP_URL: ${{ secrets.PATHWAYS_APP_URL }}
+          ALLOWED_ORIGINS: ${{ secrets.PATHWAYS_ALLOWED_ORIGINS }}
           BEEM_API_KEY: ${{ secrets.BEEM_API_KEY }}
           BEEM_SECRET_KEY: ${{ secrets.BEEM_SECRET_KEY }}
           BEEM_SENDER_ID: ${{ secrets.BEEM_SENDER_ID }}
@@ -56,7 +60,7 @@ jobs:
           # "none" until an aggregator is contracted: provider mode then fails safely
           # instead of approving payments (manual mode is the default, P-D20).
           set -- PAYMENTS_PROVIDER=none
-          [ -n "$APP_URL" ] && set -- "$@" PATHWAYS_APP_URL="$APP_URL" PATHWAYS_ALLOWED_ORIGIN="$APP_URL"
+          [ -n "$APP_URL" ] && set -- "$@" PATHWAYS_APP_URL="$APP_URL" PATHWAYS_ALLOWED_ORIGIN="${ALLOWED_ORIGINS:-$APP_URL}"
           [ -n "$BEEM_API_KEY" ] && set -- "$@" BEEM_API_KEY="$BEEM_API_KEY" BEEM_SECRET_KEY="$BEEM_SECRET_KEY" BEEM_SENDER_ID="${BEEM_SENDER_ID:-tusome}"
           supabase secrets set --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}" "$@"
           supabase functions deploy --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"

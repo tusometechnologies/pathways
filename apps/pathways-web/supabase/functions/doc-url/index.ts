@@ -1,10 +1,8 @@
 // POST { documentId } → a download link valid for 5 minutes. Access is checked
 // as the caller (RLS on documents) and every view is logged.
-import { json, preflight, serviceClient, userClient } from "../_shared/http.ts";
+import { json, serviceClient, serve, userClient } from "../_shared/http.ts";
 
-Deno.serve(async (req) => {
-  const pre = preflight(req);
-  if (pre) return pre;
+serve(async (req) => {
   const { documentId } = await req.json().catch(() => ({}));
   if (!documentId) return json(400, { error: "documentId is required" });
   const user = userClient(req);

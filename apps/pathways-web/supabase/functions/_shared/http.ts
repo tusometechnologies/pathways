@@ -1,16 +1,26 @@
 // Small helpers shared by the Edge Functions (Deno).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 
-const ALLOWED_ORIGIN = Deno.env.get("PATHWAYS_ALLOWED_ORIGIN") ?? "*";
+import { corsHeaders, parseOrigins } from "./cors.ts";
 
-export const cors = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED = parseOrigins(Deno.env.get("PATHWAYS_ALLOWED_ORIGIN"));
 
 export const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/**
+ * Deno.serve with CORS for the browser-facing functions: answers preflight
+ * requests and adds the allowed origin (from PATHWAYS_ALLOWED_ORIGIN) to every
+ * response, so the app can be served from more than one address.
+ */
+export const serve = (handler: (req: Request) => Response | Promise<Response>) =>
+  Deno.serve(async (req) => {
+    const headers = corsHeaders(req.headers.get("Origin"), ALLOWED);
+    if (req.method === "OPTIONS") return new Response("ok", { headers });
+    const res = await handler(req);
+    for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
+    return res;
+  });
 
 /** Client acting as the caller: every read is checked by row-level security. */
 export const userClient = (req: Request): SupabaseClient =>
@@ -25,4 +35,3 @@ export const serviceClient = (): SupabaseClient =>
     auth: { persistSession: false },
   });
 
-export const preflight = (req: Request) => (req.method === "OPTIONS" ? new Response("ok", { headers: cors }) : null);

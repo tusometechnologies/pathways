@@ -46,3 +46,19 @@ describe("staff invitations", () => {
     expect(normaliseInvite({ email: "a@b.co", fullName: "A", role: "dri" }).error).toMatch(/name/);
   });
 });
+
+import { allowOrigin, corsHeaders, parseOrigins } from "./cors.ts";
+describe("CORS origins", () => {
+  const list = parseOrigins(" https://pathways.tusome.ac.tz/, https://pathways-blue-ten.vercel.app ");
+  it("allows each listed app address and nothing else", () => {
+    expect(allowOrigin("https://pathways.tusome.ac.tz", list)).toBe("https://pathways.tusome.ac.tz");
+    expect(allowOrigin("https://pathways-blue-ten.vercel.app", list)).toBe("https://pathways-blue-ten.vercel.app");
+    expect(allowOrigin("https://evil.example", list)).toBeNull();
+    expect(allowOrigin(null, list)).toBeNull();
+    expect(corsHeaders("https://evil.example", list)["Access-Control-Allow-Origin"]).toBeUndefined();
+  });
+  it("unset or * allows any origin (local development)", () => {
+    expect(parseOrigins(undefined)).toBe("*");
+    expect(allowOrigin("http://localhost:5180", parseOrigins("*"))).toBe("*");
+  });
+});

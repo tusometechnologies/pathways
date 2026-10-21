@@ -5,12 +5,10 @@
 //   has already accepted.
 // Only an active Admin with a 2-factor session may call it (checked with
 // the caller's own token through public.my_staff_role()).
-import { json, preflight, serviceClient, userClient } from "../_shared/http.ts";
+import { json, serviceClient, serve, userClient } from "../_shared/http.ts";
 import { normaliseInvite } from "../_shared/staff.ts";
 
-Deno.serve(async (req) => {
-  const pre = preflight(req);
-  if (pre) return pre;
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
   const user = userClient(req);

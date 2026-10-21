@@ -5,7 +5,7 @@
 // The database refuses the payment row if consents (or guardian consent for
 // an under-18 student) are missing, whatever this function does.
 import { normalizePhone } from "../_shared/core.ts";
-import { json, preflight, serviceClient, userClient } from "../_shared/http.ts";
+import { json, serviceClient, serve, userClient } from "../_shared/http.ts";
 import { PAY_METHODS, sandboxProvider, type PaymentProvider, type PayMethod } from "../_shared/payments.ts";
 
 const providerFor = (callbackUrl: string): PaymentProvider => {
@@ -21,9 +21,7 @@ const providerFor = (callbackUrl: string): PaymentProvider => {
   throw new Error(`Payment provider "${name}" is not configured`);
 };
 
-Deno.serve(async (req) => {
-  const pre = preflight(req);
-  if (pre) return pre;
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
   const body = await req.json().catch(() => ({}));
   const { requestId, method, msisdn } = body;

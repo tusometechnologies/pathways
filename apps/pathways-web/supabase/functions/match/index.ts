@@ -3,11 +3,9 @@
 // Reads the request as the caller (RLS), the catalogue with the service key.
 import { budgetGap, findProfession, professionFromRow, programmeFromRow, runMatch, settingsFromValue, universityFromRow } from "../_shared/core.ts";
 import type { ScreeningAnswers } from "../_shared/core.ts";
-import { json, preflight, serviceClient, userClient } from "../_shared/http.ts";
+import { json, serviceClient, serve, userClient } from "../_shared/http.ts";
 
-Deno.serve(async (req) => {
-  const pre = preflight(req);
-  if (pre) return pre;
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
   const { requestId } = await req.json().catch(() => ({}));
   if (!requestId) return json(400, { error: "requestId is required" });
