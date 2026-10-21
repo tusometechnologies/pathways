@@ -25,7 +25,9 @@ Project `veuuahbcfzwcnzmknseh` (`https://veuuahbcfzwcnzmknseh.supabase.co`) exis
 5. **First Admin:** Authentication → Users → **Add user** (email, password, auto-confirm), then run `apps/pathways-web/supabase/first-admin.sql` in the SQL editor with that email and name. That person signs in at `<app address>/#/staff` and sets up 2-factor; everyone else is invited from **Staff**. (Supabase's built-in email only reaches a few addresses per hour, so set up SMTP before inviting the team.)
 6. Check from any computer: `SUPABASE_URL=https://veuuahbcfzwcnzmknseh.supabase.co SUPABASE_ANON_KEY=<anon key> node scripts/smoke-check.mjs`. It checks the tables, that private data is not public, anonymous sign-in and the functions, without needing any secret.
 
-Still to come (as agreed): Beem SMS, hosting and domain, then the content and catalogue in section 3.
+**Hosting: Vercel** (connected to GitHub; `https://pathways-blue-ten.vercel.app`). Vercel builds the site itself, so it needs its own settings: Vercel → project → **Settings → Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (same values as the GitHub secrets; `VITE_TUSOME_WHATSAPP` when known) for Production and Preview, then **Deployments → Redeploy**. Without them every page shows "Site not configured". Security headers come from `vercel.json` (kept in the repository root and in `apps/pathways-web`, whichever is Vercel's Root Directory). Add `PATHWAYS_APP_URL=https://pathways-blue-ten.vercel.app` to the GitHub environment secrets and the same address in Supabase → Authentication → URL Configuration (Site URL, and `https://pathways-blue-ten.vercel.app/**` as a Redirect URL).
+
+Still to come (as agreed): Beem SMS and the TUSOME domain, then the content and catalogue in section 3.
 
 ## 1. Accounts and decisions (management)
 
