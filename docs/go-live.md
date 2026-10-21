@@ -4,6 +4,29 @@ TUSOME Technologies, confidential. The steps from nothing to a public site, in o
 
 The public build contains **no demo code**: it only talks to the live database. The demo (`npm run dev:demo`, `npm run build:demo`) is for development, training and automated tests only, and its fictional catalogue (`apps/pathways-web/supabase/dev/seed_demo.sql`) must never be loaded into a staging or production project.
 
+## 0. TUSOME production project: what to do now
+
+Project `veuuahbcfzwcnzmknseh` (`https://veuuahbcfzwcnzmknseh.supabase.co`) exists and is empty (checked 21 Oct 2026). In order:
+
+1. **Supabase dashboard → Authentication → Sign In / Providers:** turn on **Allow anonymous sign-ins** (students start without an account). Keep Email on with "Confirm email". Leave Phone off until Beem is set up.
+2. **Authentication → Multi-Factor:** make sure **TOTP (authenticator app)** is enabled (staff need it).
+3. **GitHub → tusometechnologies/pathways → Settings → Environments → New environment `production`**, then add these secrets:
+
+   | Secret | Value |
+   |---|---|
+   | `SUPABASE_PROJECT_REF` | `veuuahbcfzwcnzmknseh` |
+   | `VITE_SUPABASE_URL` | `https://veuuahbcfzwcnzmknseh.supabase.co` |
+   | `VITE_SUPABASE_ANON_KEY` | the **anon** key (Project Settings → API Keys → Legacy API keys); public by design |
+   | `SUPABASE_ACCESS_TOKEN` | a personal access token (Supabase → Account → Access Tokens). **Secret: only in GitHub, never in chat or email.** |
+   | `SUPABASE_DB_PASSWORD` | the database password (Project Settings → Database; reset it if unknown). **Secret.** |
+
+   `PATHWAYS_APP_URL`, `VITE_TUSOME_WHATSAPP` and the three `BEEM_*` secrets can be added later; the workflow skips them until then.
+4. **GitHub → Actions → Deploy → Run workflow → `production`.** It creates the tables and access rules, deploys the server functions and builds the web app (download it from the run's Artifacts).
+5. **First Admin:** Authentication → Users → **Add user** (email, password, auto-confirm), then run `apps/pathways-web/supabase/first-admin.sql` in the SQL editor with that email and name. That person signs in at `<app address>/#/staff` and sets up 2-factor; everyone else is invited from **Staff**. (Supabase's built-in email only reaches a few addresses per hour, so set up SMTP before inviting the team.)
+6. Check from any computer: `SUPABASE_URL=https://veuuahbcfzwcnzmknseh.supabase.co SUPABASE_ANON_KEY=<anon key> node scripts/smoke-check.mjs`. It checks the tables, that private data is not public, anonymous sign-in and the functions, without needing any secret.
+
+Still to come (as agreed): Beem SMS, hosting and domain, then the content and catalogue in section 3.
+
 ## 1. Accounts and decisions (management)
 
 | Item | Status / decision |
@@ -27,7 +50,7 @@ The public build contains **no demo code**: it only talks to the live database. 
 4. **GitHub → Settings → Environments** `staging` and `production`, each with the secrets listed at the top of `.github/workflows/deploy.yml`.
 5. Run **Actions → Deploy** for staging. It runs the tests, applies the migrations, sets the function secrets, deploys the Edge Functions, and builds the web app (it fails if any demo code is in the bundle). Upload the build artifact to the host.
 6. **Database → Extensions:** enable `pg_cron` and `pg_net`; store the service-role key in Vault and run `apps/pathways-web/supabase/schedule-jobs.sql` (replace `<project-ref>`).
-7. Create the first Admin: `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… APP_URL=… node scripts/create-first-admin.mjs <email> "<Full name>"`. Keep the service-role key out of chat, email and the repository.
+7. Create the first Admin: either from the dashboard with `apps/pathways-web/supabase/first-admin.sql` (no secret key needed), or by invitation with `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… APP_URL=… node scripts/create-first-admin.mjs <email> "<Full name>"` once SMTP works. Keep the service-role key out of chat, email and the repository.
 
 ## 3. Content and catalogue (TUSOME staff, signed in as Admin/DRI)
 

@@ -7,7 +7,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
   const body = await req.text();
   const headers = Object.fromEntries(req.headers);
-  const name = Deno.env.get("PAYMENTS_PROVIDER") ?? "sandbox";
+  const name = Deno.env.get("PAYMENTS_PROVIDER") ?? "none";
   // [TO FILL] parse the contracted provider's callback here.
   const provider = name === "sandbox" ? sandboxProvider(Deno.env.get("PAYMENTS_SANDBOX_SECRET") ?? "", async () => {}) : null;
   if (!provider) return json(500, { error: "Provider not configured" });

@@ -9,7 +9,7 @@ import { json, preflight, serviceClient, userClient } from "../_shared/http.ts";
 import { PAY_METHODS, sandboxProvider, type PaymentProvider, type PayMethod } from "../_shared/payments.ts";
 
 const providerFor = (callbackUrl: string): PaymentProvider => {
-  const name = Deno.env.get("PAYMENTS_PROVIDER") ?? "sandbox";
+  const name = Deno.env.get("PAYMENTS_PROVIDER") ?? "none";
   if (name === "sandbox") {
     const secret = Deno.env.get("PAYMENTS_SANDBOX_SECRET") ?? "";
     return sandboxProvider(secret, async (body, signature) => {
@@ -17,6 +17,7 @@ const providerFor = (callbackUrl: string): PaymentProvider => {
     });
   }
   // [TO FILL] Add the contracted aggregator here (Selcom, AzamPay, Pesapal or DPO).
+  // "none" (the default) and anything unknown refuse to take payments.
   throw new Error(`Payment provider "${name}" is not configured`);
 };
 
